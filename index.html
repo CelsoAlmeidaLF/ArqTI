@@ -769,7 +769,7 @@ function projetoInicial() {
 }
 const ui = Object.assign({
   tema: 'escuro', girar: !matchMedia('(prefers-reduced-motion:reduce)').matches,
-  fundo: false, nucleo: true, codigo: true, fluxo: true, trava: '5'
+  fundo: false, nucleo: true, codigo: true, fluxo: true, trava: '5', editando: true
 }, ler(KEYS.ui));
 const salvarUi = () => gravar(KEYS.ui, ui);
 function salvar(mudou = true) {
@@ -2027,7 +2027,7 @@ const VISTAS = {
     return ['Configuração de rede', `${t} ${t === 1 ? 'host' : 'hosts'} em ${dados.redes.length} ${dados.redes.length === 1 ? 'rede' : 'redes'}`, `<div class="par"><button class="bt p" data-a="novo">Novo host</button><button class="bt" data-a="novaRede">Nova rede</button></div>
       ${dados.redes.map(d => {
         const hs = hostsDe(d.id).sort((a, b) => (ipNum(a.ip) ?? 1e12) - (ipNum(b.ip) ?? 1e12)), f = faixa(d.cidr);
-        return `<section><div class="gr"><h3>${esc(d.nome)}<small>${esc(d.cidr || 'Sem faixa de IPs')}${f ? ` · ${hs.length} de ${f.hosts.toLocaleString('pt-BR')} IPs` : ''}</small></h3><button class="bt" data-a="editarRede" data-v="${esc(d.id)}">Editar rede</button></div>
+        return `<section><div class="gr"><h3>${esc(d.nome)}<small>${esc(d.cidr || 'Sem faixa de IPs')}${f ? ` · ${hs.length} de ${f.hosts.toLocaleString('pt-BR')} IPs` : ''}</small></h3><div style="display:flex;gap:6px;"><button class="bt" data-a="duplicarRede" data-v="${esc(d.id)}" title="Duplicar rede">Duplicar</button><button class="bt" data-a="editarRede" data-v="${esc(d.id)}">Editar rede</button></div></div>
           ${infoRede(d).length ? `<p class="nota">${infoRede(d).map(esc).join('<br>')}</p>` : ''}
           ${hs.length ? `<ul class="lista">${hs.map(n => `<li><button data-a="editarHost" data-v="${esc(n.id)}">${svg(n.icon)}<span>${esc(n.nome || DISP[n.disp][0])}</span><em>${esc(n.ip || 'DHCP')}</em></button></li>`).join('')}</ul>` : '<p class="nota">Nenhum host nesta rede.</p>'}</section>`;
       }).join('')}
@@ -2328,6 +2328,17 @@ const ACOES = {
   listaLan() { if (est.modo !== 'lan') irModo('lan'); est.host = est.rd = null; selecionar(null); abrirPainel('lan'); },
   editarHost(v) { est.host = null; est.aba = 'editar'; selecionar(v); abrirPainel('no'); },
   editarRede(v) { est.rd = rascunhoRede(dados.redes.find(d => d.id === v)); selecionar(null); abrirPainel('rede'); },
+  duplicarRede(v) {
+    if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para duplicar redes.');
+    const orig = dados.redes.find(d => d.id === v);
+    if (!orig) return;
+    editar(() => {
+      const nova = { ...orig, id: novoId('rede'), nome: `${orig.nome} (cópia)`.slice(0, 40) };
+      if (nova.tipo === 'wan' || nova.cidr === '0.0.0.0/0') { nova.tipo = 'wan'; nova.cidr = '0.0.0.0/0'; }
+      else { nova.cidr = ''; nova.gateway = ''; nova.dhcpIni = ''; nova.dhcpFim = ''; }
+      dados.redes.push(nova);
+    }, 'Rede duplicada', true);
+  },
   novaRede() { est.rd = rascunhoRede(); selecionar(null); abrirPainel('rede'); if (!movel()) $('g-nome').focus(); },
   salvarHost() {
     const IPS = ['ip', 'gateway', 'dns1', 'dns2'], r = est.host, v = k => IPS.includes(k) ? soIp(r[k]) : String(r[k] || '').trim(), d = redeDe(r), f = faixa(d.cidr);
@@ -3470,11 +3481,13 @@ addEventListener('keydown', e => {
   if (k === 'escape' && !est.limpo && !est.painel && !marcado() && est.modo === 'bd' && !$('via').hidden) return $('via').click();      // nada para fechar: volta para todos os bancos
   if (k === 'escape') return est.limpo ? apresentar(false) : fecharPainel();
   if (e.target.matches('input,select,textarea')) return;
+  if (ctrl && k === 'e') { e.preventDefault(); ui.editando = !ui.editando; salvarUi(); return toast(ui.editando ? 'Modo Edição ativo' : 'Modo Visualização (somente leitura)'); }
   if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); return refazer(); }
   if (ctrl && k === 'z') { e.preventDefault(); return desfazer(); }
   if (ctrl || e.altKey) return;
   if (/^[1-4]$/.test(k)) $('abas').children[k - 1].click();
-  else if (k === 'n' && !est.limpo) { e.preventDefault(); ACOES.novo(); }
+  else if (k === 'n' && !est.limpo) { if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para criar itens.'); e.preventDefault(); ACOES.novo(); }
+  else if (k === 'delete' && !est.limpo && marcado()) { if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para excluir.'); e.preventDefault(); ACOES.excluir?.(); }
   else if (k === 'p') apresentar(!est.limpo);
   else if (k === '+' || k === '=') zoom(1.18); else if (k === '-') zoom(1 / 1.18);
   else if (k.startsWith('arrow') && mundo[est.modo].grade) { const u = 140 / pxUnidade(cam.dist); moverGrade({ arrowleft: -u, arrowright: u }[k] || 0, { arrowup: u, arrowdown: -u }[k] || 0); }
