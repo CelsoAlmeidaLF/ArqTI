@@ -336,7 +336,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.8.0', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.9.0', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -3636,10 +3636,36 @@ function abrirEcossistema3D() {
       </div>
       <button type="button" id="eco-3d-fechar" class="bt">Fechar (Esc)</button>
     </div>
-    <div id="eco-3d-stage" style="flex:1;position:relative;overflow:hidden;cursor:grab;"></div>`;
+    <div id="eco-3d-stage" style="flex:1;position:relative;overflow:hidden;cursor:grab;">
+      <div id="eco-3d-hud" style="display:none;position:absolute;top:24px;right:24px;bottom:24px;width:min(38vw,460px);pointer-events:none;flex-direction:column;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.45;color:rgba(230,239,234,0.82);text-shadow:0 0 12px rgba(111,207,151,0.35);">
+        <div style="display:flex;gap:8px;align-items:center;pointer-events:auto;">
+          <span style="opacity:.7;letter-spacing:.08em;text-transform:uppercase;">Manifesto</span>
+          <button type="button" id="eco-fmt-json" class="bt" style="padding:2px 8px;font-size:11px;">JSON</button>
+          <button type="button" id="eco-fmt-yaml" class="bt" style="padding:2px 8px;font-size:11px;">YAML</button>
+        </div>
+        <pre id="eco-3d-code" style="flex:1;margin:0;overflow:auto;pointer-events:auto;background:transparent;border:none;padding:0;white-space:pre-wrap;word-break:break-word;scrollbar-width:thin;"></pre>
+      </div>
+    </div>`;
   document.body.appendChild(ov);
 
   const stage = ov.querySelector('#eco-3d-stage');
+  const hud = ov.querySelector('#eco-3d-hud');
+  const codeEl = ov.querySelector('#eco-3d-code');
+  const isDesk = window.innerWidth >= 960;
+  const toYaml = (obj, ind = 0) => {
+    const sp = '  '.repeat(ind);
+    if (obj === null || obj === undefined) return 'null';
+    if (typeof obj !== 'object') return typeof obj === 'string' ? JSON.stringify(obj) : String(obj);
+    if (Array.isArray(obj)) return obj.length ? obj.map(v => `${sp}- ${typeof v === 'object' && v !== null ? '\n' + toYaml(v, ind + 1) : toYaml(v, 0)}`).join('\n') : '[]';
+    const ks = Object.keys(obj);
+    return ks.length ? ks.map(k => { const v = obj[k]; return typeof v === 'object' && v !== null ? `${sp}${k}:\n${toYaml(v, ind + 1)}` : `${sp}${k}: ${toYaml(v, 0)}`; }).join('\n') : '{}';
+  };
+  const resumoProj = () => ({ meta: dados.meta, redes: dados.redes, dns: dados.nodes.dns.map(n => ({ id: n.id, label: n.label, targetArch: n.targetArch })), arch: dados.nodes.arch.map(n => ({ id: n.id, label: n.label, layer: n.layer, hosts: n.hosts })), bancos: dados.bancos });
+  const renderCode = fmt => { const p = resumoProj(); codeEl.textContent = fmt === 'yaml' ? toYaml(p) : JSON.stringify(p, null, 2); };
+  if (isDesk) { hud.style.display = 'flex'; renderCode('json'); }
+  ov.querySelector('#eco-fmt-json').addEventListener('click', () => renderCode('json'));
+  ov.querySelector('#eco-fmt-yaml').addEventListener('click', () => renderCode('yaml'));
+
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, stage.clientWidth / Math.max(1, stage.clientHeight), 0.1, 200);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -3648,6 +3674,7 @@ function abrirEcossistema3D() {
   stage.appendChild(renderer.domElement);
 
   const root = new THREE.Group();
+  if (isDesk) root.position.x = -3.2;
   scene.add(root);
 
   const addRing = (r, y, hex, op = 0.25) => {
