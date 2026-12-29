@@ -1084,13 +1084,13 @@ function spriteNucleo(titulo, l1, l2, proj) {
     x.fillStyle = cr; x.fillText(s, 512, y);
   };
   x.textAlign = 'center'; x.shadowColor = cor.bg; x.shadowBlur = 18;
-  const d = proj ? 24 : 0, mono = 'PXpx "Roboto Mono Variable",monospace', sans = 'PXpx "Montserrat Variable",sans-serif';
+  const d = proj ? 18 : 0, mono = 'PXpx "Roboto Mono Variable",monospace', sans = 'PXpx "Montserrat Variable",sans-serif';
   for (let i = 0; i < 2; i++) {
-    if (proj) linhaTxt(proj, titulo ? 404 : 488, titulo ? 48 : 56, '600 ' + sans, titulo ? cor.muted : cor.text);
-    if (!titulo) { linhaTxt(l1, proj ? 572 : 536, 66, '500 ' + mono, cor.text); continue; }
-    linhaTxt(titulo, 471 + d, 92, '700 ' + sans, cor.text);
-    linhaTxt(l1, 551 + d, 54, '500 ' + mono, cor.live);
-    linhaTxt(l2, 619 + d, 48, '500 ' + mono, cor.muted);
+    if (proj) linhaTxt(proj, titulo ? 430 : 494, titulo ? 32 : 38, '600 ' + sans, titulo ? cor.muted : cor.text);
+    if (!titulo) { linhaTxt(l1, proj ? 556 : 530, 44, '500 ' + mono, cor.text); continue; }
+    linhaTxt(titulo, 480 + d, 62, '700 ' + sans, cor.text);
+    linhaTxt(l1, 534 + d, 36, '500 ' + mono, cor.live);
+    linhaTxt(l2, 582 + d, 32, '500 ' + mono, cor.muted);
   }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: cor.claro ? .35 : .25, depthWrite: false }));
