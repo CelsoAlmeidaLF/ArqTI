@@ -674,8 +674,9 @@ const macLimpo = s => { const x = String(s).replace(/[^0-9a-f]/gi, ''); return /
 function sanearRedes(lista, gateway) {
   const vistos = new Set(), ip = v => ipv4(v)?.join('.') || '';
   const r = (Array.isArray(lista) ? lista : []).filter(x => x?.id && !vistos.has(String(x.id)) && vistos.add(String(x.id))).slice(0, 16).map(x => ({
-    id: txt(x.id, 60), nome: txt(x.nome, 40) || 'Rede', cidr: faixa(x.cidr)?.texto || '', gateway: ip(x.gateway), dns1: ip(x.dns1), dns2: ip(x.dns2),
-    dhcpIni: ip(x.dhcpIni), dhcpFim: ip(x.dhcpFim), vlan: /^\d{1,4}$/.test(x.vlan) && +x.vlan >= 1 && +x.vlan <= 4094 ? String(+x.vlan) : ''
+    id: txt(x.id, 60), nome: txt(x.nome, 40) || 'Rede', cidr: x.tipo === 'wan' || x.cidr === '0.0.0.0/0' ? '0.0.0.0/0' : (faixa(x.cidr)?.texto || ''), gateway: ip(x.gateway), dns1: ip(x.dns1), dns2: ip(x.dns2),
+    dhcpIni: ip(x.dhcpIni), dhcpFim: ip(x.dhcpFim), vlan: /^\d{1,4}$/.test(x.vlan) && +x.vlan >= 1 && +x.vlan <= 4094 ? String(+x.vlan) : '',
+    tipo: x.tipo === 'wan' || x.cidr === '0.0.0.0/0' ? 'wan' : 'lan'
   }));
   if (!r.length) r.push({ id: 'rede_principal', nome: 'Rede principal', cidr: '', gateway: '', dns1: '', dns2: '', dhcpIni: '', dhcpFim: '', vlan: '' });
   r[0].gateway = ip(gateway);                    // o núcleo do cilindro é o gateway da primeira rede
@@ -1975,10 +1976,10 @@ const partes = c => { const f = faixa(c); return { base: f ? numIp(f.ini) : '', 
 /** Faixa do formulário. A máscara pode ser 255.255.255.0, 24 ou /24. */
 const faixaForm = r => faixa(`${soIp(r.base)}/${(r.base.split('/')[1] || r.masc).replace('/', '').trim()}`);
 const notaFaixa = r => { const f = faixaForm(r); return f ? `Rede ${f.texto}. Hosts de ${numIp(f.ini + 1)} a ${numIp(f.fim - 1)}.` : ''; };
-const rascunhoRede = d => d ? { ...d, ...partes(d.cidr) } : { ...partes(''), id: null, nome: '', cidr: '', gateway: '', dns1: dados.redes[0].dns1, dns2: dados.redes[0].dns2, dhcpIni: '', dhcpFim: '', vlan: '' };
+const rascunhoRede = d => d ? { ...d, ...partes(d.cidr), tipo: d.tipo === 'wan' || d.cidr === '0.0.0.0/0' ? 'wan' : 'lan' } : { ...partes(''), id: null, nome: '', cidr: '', gateway: '', dns1: dados.redes[0].dns1, dns2: dados.redes[0].dns2, dhcpIni: '', dhcpFim: '', vlan: '', tipo: 'lan' };
 function formRede() {
   const r = est.rd, c = campoDe('g', r), princ = r.id === dados.redes[0].id, usada = r.id && hostsDe(r.id).length;
-  return `<section>${c('nome', 'Nome da rede', 'Ex.: Escritório', 'maxlength="40"')}${c('base', 'IP da rede', 'Ex.: 192.168.10.0', NUM)}${c('masc', 'Máscara', 'Ex.: 255.255.255.0 ou 24', NUM + ' list="dl-masc"')}<datalist id="dl-masc">${[24, 25, 26, 27, 28, 23, 22, 16, 8].map(b => { const f = faixa(`10.0.0.0/${b}`); return `<option value="${f.mascara}">/${b}, ${f.hosts.toLocaleString('pt-BR')} hosts</option>`; }).join('')}</datalist><p class="nota" id="g-nota">${esc(notaFaixa(r))}</p>${c('gateway', 'IP do gateway', 'Ex.: 192.168.10.1', NUM)}</section>
+  return `<section>${!princ ? `<div class="par" style="margin-bottom:8px;"><button type="button" class="bt" data-a="usarPresetWan">Inserir anel de Internet (WAN 0.0.0.0/0)</button></div>` : ''}${c('nome', 'Nome da rede', 'Ex.: Escritório', 'maxlength="40"')}${c('base', 'IP da rede', 'Ex.: 192.168.10.0 ou 0.0.0.0 (WAN)', NUM)}${c('masc', 'Máscara', 'Ex.: 255.255.255.0 ou 24 (0 para WAN)', NUM + ' list="dl-masc"')}<datalist id="dl-masc">${[0, 24, 25, 26, 27, 28, 23, 22, 16, 8].map(b => { const f = b === 0 ? { mascara: '0.0.0.0', hosts: 'global' } : faixa(`10.0.0.0/${b}`); return `<option value="${f.mascara}">/${b}, ${b === 0 ? 'Internet pública (WAN)' : f.hosts.toLocaleString('pt-BR') + ' hosts'}</option>`; }).join('')}</datalist><p class="nota" id="g-nota">${esc(r.tipo === 'wan' || r.cidr === '0.0.0.0/0' ? 'Anel de Internet pública (0.0.0.0/0): adicione suas VPS/servidores públicos como hosts neste anel.' : notaFaixa(r))}</p>${c('gateway', 'IP do gateway', 'Ex.: 192.168.10.1', NUM)}</section>
     <section><h3>DNS entregue aos hosts</h3>${c('dns1', 'DNS primário', 'Ex.: 1.1.1.1', NUM)}${c('dns2', 'DNS secundário (opcional)', 'Ex.: 8.8.8.8', NUM)}</section>
     <section><h3>DHCP e VLAN (opcional)</h3><div class="par">${c('dhcpIni', 'Primeiro IP', '192.168.10.100', NUM)}${c('dhcpFim', 'Último IP', '192.168.10.200', NUM)}</div>${c('vlan', 'Número da VLAN', 'Ex.: 10', 'inputmode="numeric" maxlength="4"')}</section>
     <p class="erro" id="g-erro" role="alert"></p>
@@ -2350,24 +2351,30 @@ const ACOES = {
     }, r.id ? 'Host atualizado' : 'Host cadastrado');
     est.host = null; est.aba = 'detalhes'; selecionar(id); abrirPainel('no');
   },
+  usarPresetWan() {
+    Object.assign(est.rd, { nome: 'Internet (Global / WAN)', base: '0.0.0.0', masc: '0', cidr: '0.0.0.0/0', gateway: '', tipo: 'wan' });
+    pintarPainel();
+  },
   salvarRede() {
-    const r = est.rd, v = k => ['nome', 'vlan'].includes(k) ? String(r[k] || '').trim() : soIp(r[k]), f = faixaForm(r);
+    const r = est.rd, v = k => ['nome', 'vlan'].includes(k) ? String(r[k] || '').trim() : soIp(r[k]);
+    const ehWan = r.tipo === 'wan' || (v('base') === '0.0.0.0' && ['0', '0.0.0.0'].includes(String(r.masc || '').trim()));
+    const f = ehWan ? { texto: '0.0.0.0/0', ini: 0, fim: 4294967295, mascara: '0.0.0.0', hosts: 0 } : faixaForm(r);
     const falha = (k, msg) => { $('g-erro').textContent = msg; $('g-' + k).focus(); };
     if (!v('nome')) return falha('nome', 'Dê um nome à rede.');
-    if (!ipv4(v('base'))) return falha('base', 'Digite o IP da rede, como 192.168.10.0.');
+    if (!ehWan && !ipv4(v('base'))) return falha('base', 'Digite o IP da rede, como 192.168.10.0.');
     if (!f) return falha('masc', 'Digite uma máscara válida, como 255.255.255.0 ou 24.');
-    const o = dados.redes.find(d => { const g = d.id !== r.id && faixa(d.cidr); return g && g.ini <= f.fim && f.ini <= g.fim; });
+    const o = ehWan ? null : dados.redes.find(d => { const g = d.id !== r.id && d.tipo !== 'wan' && d.cidr !== '0.0.0.0/0' && faixa(d.cidr); return g && g.ini <= f.fim && f.ini <= g.fim; });
     if (o) return falha('base', `Esta faixa se sobrepõe à de ${o.nome} (${o.cidr}).`);
     const princ = r.id === dados.redes[0].id;
     if (princ && !v('gateway')) return falha('gateway', 'A rede principal precisa de um gateway.');
-    if (v('gateway') && !naFaixa(v('gateway'), f)) return falha('gateway', `O gateway precisa estar entre ${numIp(f.ini + 1)} e ${numIp(f.fim - 1)}.`);
+    if (!ehWan && v('gateway') && !naFaixa(v('gateway'), f)) return falha('gateway', `O gateway precisa estar entre ${numIp(f.ini + 1)} e ${numIp(f.fim - 1)}.`);
     for (const k of ['dns1', 'dns2']) if (v(k) && !ipv4(v(k))) return falha(k, 'Digite um IPv4 válido, como 1.1.1.1.');
     if (!!v('dhcpIni') !== !!v('dhcpFim')) return falha(v('dhcpIni') ? 'dhcpFim' : 'dhcpIni', 'Preencha o primeiro e o último IP do DHCP.');
-    for (const k of ['dhcpIni', 'dhcpFim']) if (v(k) && !naFaixa(v(k), f)) return falha(k, `O DHCP precisa ficar dentro de ${f.texto}.`);
+    if (!ehWan) for (const k of ['dhcpIni', 'dhcpFim']) if (v(k) && !naFaixa(v(k), f)) return falha(k, `O DHCP precisa ficar dentro de ${f.texto}.`);
     if (v('dhcpIni') && ipNum(v('dhcpIni')) > ipNum(v('dhcpFim'))) return falha('dhcpFim', 'O último IP do DHCP vem depois do primeiro.');
     if (v('vlan') && !(/^\d+$/.test(v('vlan')) && +v('vlan') >= 1 && +v('vlan') <= 4094)) return falha('vlan', 'A VLAN vai de 1 a 4094.');
     editar(() => {
-      const d = { id: r.id || novoId('rede') };
+      const d = { id: r.id || novoId('rede'), tipo: ehWan ? 'wan' : 'lan' };
       for (const k of ['nome', 'gateway', 'dns1', 'dns2', 'dhcpIni', 'dhcpFim', 'vlan']) d[k] = v(k);
       d.cidr = f.texto;
       const i = dados.redes.findIndex(x => x.id === d.id);
