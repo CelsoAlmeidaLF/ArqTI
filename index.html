@@ -901,9 +901,16 @@ const dnsDoIp = id => registros().filter(n => ipDe(n.id)?.id === id);
 const hostsDe = id => dados.nodes.lan.filter(n => n.layer === 'host' && n.rede === id);
 const redeDe = n => dados.redes.find(r => r.id === n.rede) || dados.redes[0];
 const ligLan = id => dados.links.lan.find(l => l.from === id);
-/** Anéis do cilindro: um por rede, ou mais quando ela tem muitos hosts. */
+/** Anéis do cilindro: Internet (WAN) sempre no topo, rede principal no centro e demais abaixo. */
 function aneisLan() {
-  return empilhar(dados.redes.map(d => [d, hostsDe(d.id)]));
+  const ehWan = d => d.tipo === 'wan' || d.cidr === '0.0.0.0/0';
+  const principal = dados.redes[0];
+  const ordenadas = [
+    ...dados.redes.filter(ehWan),
+    ...(principal && !ehWan(principal) ? [principal] : []),
+    ...dados.redes.slice(1).filter(d => !ehWan(d))
+  ];
+  return empilhar(ordenadas.map(d => [d, hostsDe(d.id)]));
 }
 function empilhar(grupos) {
   const a = [];
