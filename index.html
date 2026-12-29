@@ -348,7 +348,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.4', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.7.5', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -3654,7 +3654,7 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
     return item;
   };
   const atualizarHud = () => {
-    const desk = window.innerWidth >= 1024 && !est.limpo && !travado;
+    const desk = window.innerWidth >= 1024 && !est.limpo && !travado && est.modo !== 'bd';
     hud.style.display = desk && ativo ? 'flex' : 'none';
     bOn.style.display = desk && !ativo ? 'block' : 'none';
     if (desk && ativo) {
