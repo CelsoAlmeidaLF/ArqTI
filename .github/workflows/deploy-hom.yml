@@ -40,13 +40,13 @@ jobs:
         working-directory: hom-src
         run: |
           npm install --legacy-peer-deps
-          npx ng build --configuration production --base-href /ArqTI/hom/
+          npx ng build --base-href /ArqTI/hom/
 
       - name: Montar artefato combinado (Prod na raiz + Hom em /hom/)
         run: |
           mkdir -p site/hom
           if [ -f prod-src/angular.json ]; then
-            cd prod-src && npm install --legacy-peer-deps && npx ng build --configuration production --base-href /ArqTI/ && cd ..
+            cd prod-src && npm install --legacy-peer-deps && npx ng build --base-href /ArqTI/ && cd ..
             cp -r prod-src/dist/stk-wb-app-arqti/browser/* site/
           else
             cp -r prod-src/* site/ || true

@@ -40,13 +40,13 @@ jobs:
         run: |
           mkdir -p site/hom
           if [ -f prod-src/angular.json ]; then
-            cd prod-src && npm install --legacy-peer-deps && npx ng build --configuration production --base-href /ArqTI/ && cd ..
+            cd prod-src && npm install --legacy-peer-deps && npx ng build --base-href /ArqTI/ && cd ..
             cp -r prod-src/dist/stk-wb-app-arqti/browser/* site/
           else
             cp -r prod-src/* site/ || true
           fi
           if [ -f hom-src/angular.json ]; then
-            cd hom-src && npm install --legacy-peer-deps && npx ng build --configuration production --base-href /ArqTI/hom/ && cd ..
+            cd hom-src && npm install --legacy-peer-deps && npx ng build --base-href /ArqTI/hom/ && cd ..
             cp -r hom-src/dist/stk-wb-app-arqti/browser/* site/hom/
           fi
 
