@@ -1,0 +1,175 @@
+# ArqTI: Arquitetura, Bolha DNS, Rede LAN e Bancos de dados
+
+Visualizador e editor interativo em 3D, em arquivo único (`index.html`). Usa **Three.js**, o **kit HUD da Systekna** com atmosfera cyberpunk inspirada em Ghost in the Shell, ícones **SVG inline** e persistência local via **`localStorage`**.
+
+O arquivo já contém o Three.js e as fontes: abre **sem internet** e sem servidor.
+
+**Abrir o app:** https://celsoalmeidalf.github.io/ArqTI/
+
+Versão 4.1.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## 1. Objetivo
+
+Inspecionar, apresentar e editar, sem backend:
+
+- a arquitetura em camadas de um sistema (ex.: **Systekna / PVDMei**), com clientes, APIs e bancos;
+- a relação entre registros **DNS** e o **IP do servidor**, com navegação do DNS para o cilindro;
+- a topologia de uma **rede LAN** (`192.168.2.1` a `192.168.2.13`);
+- os **bancos de dados**: tabelas, colunas e relacionamentos, inclusive entre bancos.
+
+---
+
+## 2. Como usar
+
+1. Abra `index.html` em um navegador atual, no computador ou no celular.
+2. Troque de modo em **Arquitetura**, **Bolha DNS**, **Rede LAN** e **Bancos**.
+3. Navegue na cena:
+
+| Ação | Computador | Celular |
+| :--- | :--- | :--- |
+| Girar | Arrastar ou setas | Arrastar com um dedo |
+| Zoom | Scroll, `+` e `-` | Pinça |
+| Selecionar | Clicar no nó | Tocar no nó |
+| Recentrar | Botão Recentrar | Botão Recentrar |
+
+### Funções
+
+- **Ligações entre os modos:** nos detalhes de cada item, sempre nos dois sentidos.
+  - **Serviço** (nó da Arquitetura): em quais hosts roda, quais DNS levam a ele e portas (opcional).
+  - **Host:** quais serviços rodam nele e quais DNS chegam até ele.
+  - **DNS:** a qual serviço leva e em qual host ele roda.
+- **Simular quedas:** derruba um ou mais hosts, serviços ou DNS e mostra em vermelho tudo que para junto em todos os modos, inclusive os bancos. A simulação continua ao trocar de aba, e cada aba mostra quantos itens caíram.
+  - Host: derruba quem está ligado nele e os serviços que rodam só nele. Um serviço em mais de um host só cai quando todos caem.
+  - Serviço: derruba quem depende dele e os DNS que levam a ele.
+- **Novo nó:** botão verde na cena (ou tecla `N`). Na Arquitetura, cria o nó e abre a edição. Na Bolha DNS vira **Novo DNS** e na Rede LAN vira **Novo host**, que abrem o cadastro.
+- **Editar nós:** rótulo, informação, ícone, camada e ligações. Cada mudança é salva na hora e pode ser desfeita.
+- **Bolha DNS → cilindro:** com o painel fechado, tocar em um registro abre o nó correspondente. O destino é escolhido em *Serviço*. O DNS principal salvo não muda.
+- **Configuração DNS:** na Bolha DNS, o lápis lista os registros agrupados por IP. Cada registro tem tipo, IP ou destino, nome e porta, e pode ser cadastrado, editado ou excluído.
+- **Configuração de rede:** na Rede LAN, o lápis lista as redes e os hosts de cada uma.
+  - **Rede:** nome, IP da rede (`192.168.10.0`), máscara (`255.255.255.0` ou `24`), gateway, DNS primário e secundário, DHCP e VLAN. Cada rede é um anel do cilindro com cor própria; com mais de 8 hosts, ocupa mais anéis. O gateway da rede principal é o núcleo.
+  - **Host:** nome, dispositivo, rede, IP fixo ou DHCP, gateway e DNS próprios (em branco, usa os da rede), a que está ligado, tipo de conexão, MAC e observação. O próximo IP livre vem sugerido.
+- **Bancos de dados:** cada banco é um anel do cilindro e cada tabela é um nó. Veja a seção 2.1.
+- **IP na Bolha DNS:** o IP do servidor aparece dentro do núcleo da bolha, abaixo do logo, com os pontos e anéis passando na frente. Para trocar, use **Projeto → IP do servidor**.
+- **Buscar:** procura em todos os modos por nome, IP, DNS, tipo, tabela ou coluna.
+- **Projetos:** lista de projetos salvos, para abrir, criar, duplicar ou excluir. *Exportar todos* gera um backup único. Importar sempre cria projetos novos, sem trocar os que já existem.
+- **PIN:** em **Configurações → PIN e biometria**. Criptografa os projetos no aparelho e trava o app depois do tempo escolhido. Veja a seção 5.
+- **Relatórios em PDF:** em **Projeto**, um para cada assunto: *Arquitetura do sistema*, *DNS*, *Arquitetura de rede* e *Bancos de dados*, além do *Completo*. Cada um traz resumo, imagem 3D, tabelas e diagnóstico; os de arquitetura trazem também o impacto de queda. São gerados no próprio aparelho.
+- **Projeto:** marca, DNS, IP, gateway, diagnóstico, exportar e importar JSON, salvar imagem e restaurar padrão.
+- **Configurações** (engrenagem ao lado do aviso; no topo no celular, no rodapé no computador): **PIN e biometria**, **Limpar demonstração** (só enquanto houver dados de exemplo), **Instalar o app**, **Aparência**, **Backup** e **Sobre o app**, com nome, descrição e versão.
+- **Primeiro uso:** o app pergunta se você quer explorar a demonstração, começar do zero ou importar um backup.
+
+### 2.1 Bancos de dados
+
+- **Acesso:** pela aba **Bancos**, pelo ícone do banco na Arquitetura ou pelo servidor na Rede LAN. A partir do serviço ou servidor, a cena mostra só aquele banco e as tabelas ligadas a ele; o botão no topo volta.
+- **Banco:** nome da base, sistema (MySQL, MariaDB, PostgreSQL, SQL Server, Oracle ou SQLite) e onde fica: em um serviço ou direto em um servidor.
+- **Tabela:** nasce com a coluna `id` como chave primária automática. Espaços e acentos nos nomes são trocados (`Itens do pedido` vira `Itens_do_pedido`).
+- **Coluna:** tipo, tamanho, chave primária, numeração automática, obrigatória, valor único, valor padrão, descrição e ordem.
+- **Relacionamento:** N:1, 1:N, 1:1 ou N:N. Pode criar a coluna de ligação ou usar uma existente. No N:N o app cria a tabela que liga as duas. Também define o que acontece ao apagar.
+- **Entre bancos:** a ligação aparece em roxo. No SQL ela sai como comentário, porque o banco não garante essa regra; o sistema precisa cuidar dela.
+- **Gerar SQL:** copia ou baixa o `.sql` de criação no formato do sistema escolhido. O app não se conecta a nenhum banco nem lê um que já exista.
+- **Quedas:** se o serviço ou o servidor cai, o banco cai junto, e os bancos que dependem das tabelas dele aparecem como afetados.
+
+O SQL foi executado em PostgreSQL 16, MariaDB e SQLite. Para MySQL, SQL Server e Oracle ele não foi executado: confira em um ambiente de teste antes.
+
+### Tipos de registro DNS
+
+| Tipo | Campos | Uso |
+| :--- | :--- | :--- |
+| `A` | IPv4, nome, porta | Nome para um IPv4 |
+| `AAAA` | IPv6, nome, porta | Nome para um IPv6 |
+| `CNAME` | Nome, nome de destino, porta | Apelido de outro nome |
+| `MX` | Nome, servidor de e-mail, porta | E-mail do domínio |
+| `TXT` | Nome, texto | SPF, DKIM, verificação |
+
+A porta é uma anotação do serviço: registros DNS desses tipos não guardam porta. Um IP diferente do núcleo entra na bolha como um nó próprio, com os seus DNS em volta, e sai quando fica sem nenhum.
+
+### Atalhos
+
+| Tecla | Ação |
+| :--- | :--- |
+| `1` `2` `3` | Trocar de modo |
+| `N` | Criar nó |
+| `Ctrl+K` | Buscar |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | Desfazer / refazer |
+| `P` | Apresentar |
+| `Esc` | Fechar painel ou sair da apresentação |
+
+---
+
+## 3. Diagnóstico
+
+O painel **Projeto** verifica:
+
+- nós sem ligação, rótulos e ligações repetidas;
+- `CNAME` ou `MX` ligados direto ao IP (devem apontar para um nome);
+- IP do servidor ou gateway inválido;
+- IP que pertence à Cloudflare (endereço do proxy, não do servidor);
+- IP repetido, fora da faixa da rede, igual ao do gateway ou fixo dentro do DHCP;
+- faixas de rede sobrepostas, VLAN repetida, gateway fora da faixa e rede sem DNS;
+- registros DNS sem serviço, ou com serviço excluído;
+- dois serviços na mesma porta do mesmo host, e serviços sem host.
+
+É uma verificação do desenho. O app **não** consulta DNS nem monitora servidores de verdade.
+
+---
+
+## 4. Arquitetura do código
+
+O script do app vem depois do Three.js, no fim do arquivo, dividido em nove partes numeradas: constantes, armazenamento, consultas, cena, câmera, navegação, interface, entrada e início.
+
+- `editar(fn, msg)` é o único caminho para alterar dados: guarda o estado anterior, valida, salva e redesenha.
+- `sanear(dados)` valida o que vem do `localStorage` ou de um JSON importado: descarta ligações órfãs e corrige camadas, cores e ids inválidos.
+- `construir(modo)` monta a cena de um modo e chama `descartar()`, que executa `.dispose()` em geometrias, materiais e texturas.
+- `esc()` trata todo texto do usuário antes de entrar no HTML.
+
+### Chaves no `localStorage`
+
+Na primeira abertura, os dados das versões 1.x viram o primeiro projeto da lista. As chaves antigas não são apagadas.
+
+| Chave | Conteúdo |
+| :--- | :--- |
+| `pvdmei_3d_projetos_v1` | Lista de projetos e qual está aberto |
+| `pvdmei_3d_projeto_<id>` | Um projeto: `meta`, `redes`, `nodes` e `links` por modo (`arch`, `dns`, `lan`). Serviços têm `portas` e `hosts`; DNS têm `targetArch` (o serviço). Registros DNS têm também `tipo`, `porta` e `valor` |
+| `pvdmei_3d_meta_v1`, `..._nodes_v1`, `..._links_v1` | Versões 1.x, lidas só na migração |
+| `pvdmei_3d_ui_v1` | Tema e opções de exibição |
+
+Os dados ficam só no navegador em que foram criados. Para levar a outro aparelho, use **Exportar JSON** e **Importar JSON**.
+
+### Tema
+
+As cores ficam nas variáveis CSS do início do arquivo (`:root` para o escuro e `:root[data-tema=claro]` para o claro). A cena 3D lê as mesmas variáveis.
+
+---
+
+## 5. PIN e segurança
+
+- Os projetos e a lista de projetos são cifrados com **AES-GCM de 256 bits**, com uma chave aleatória. O PIN não é guardado: ele só abre essa chave (PBKDF2, SHA-256, 600 mil iterações).
+- O PIN tem de 6 a 12 números. Quanto maior, melhor: quem copiar os dados do aparelho pode tentar PINs fora do app, onde a espera entre erros não vale.
+- **Sem o PIN não há recuperação.** Exporte um backup e guarde em lugar seguro.
+- Backups, JSON, imagens e PDFs exportados **não** são cifrados.
+- Funciona por HTTPS, em `localhost` ou no app instalado. Chaves usadas: `pvdmei_3d_pin_v1`, `pvdmei_3d_biometria_v1` e `pvdmei_3d_tentativas_v1`.
+- **Biometria (opcional, com o PIN ligado):** usa WebAuthn com a extensão PRF. A digital ou o rosto libera um segredo do aparelho, que abre a mesma chave do PIN. O app não recebe nenhum dado biométrico. Se o aparelho ou o navegador não oferecer PRF, a opção não liga e o PIN continua valendo. Ela vale só para o endereço onde foi ligada. Remover o PIN também desliga a biometria.
+- Ao ativar o PIN, as cópias antigas das versões 1.x são apagadas, porque estavam sem cifra.
+
+---
+
+## 6. Versão instalável (PWA)
+
+O app está publicado em https://celsoalmeidalf.github.io/ArqTI/. Abra o endereço e toque em **Configurações → Instalar o app**, ou use o menu do navegador.
+
+Para hospedar em outro lugar, copie `index.html`, `manifest.webmanifest`, `sw.js` e os ícones para uma pasta do servidor. Precisa ser **HTTPS** ou **localhost**. Por `http://192.168.x.x` o navegador não instala.
+
+Depois da primeira abertura, funciona sem internet e sem o servidor. Para atualizar, suba a versão em `index.html` (`APP.versao`) e em `sw.js` (`CACHE`) e troque os arquivos: o app mostra **Nova versão disponível**.
+
+Cada endereço guarda os próprios projetos. Para levar os do arquivo avulso ao app instalado, use **Projetos → Exportar todos** e depois **Importar**.
+
+---
+
+## 7. Requisitos
+
+- Navegador atual com WebGL 2 ou WebGL (Chrome, Edge, Firefox, Brave ou Safari).
+- Nenhuma conexão com a internet.
+
+Three.js r160 é distribuído sob a licença MIT.
