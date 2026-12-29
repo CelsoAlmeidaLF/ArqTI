@@ -345,7 +345,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.0', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.7.1', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -3633,7 +3633,7 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
     const desk = window.innerWidth >= 1024 && !est.limpo && !travado;
     hud.style.display = desk ? 'flex' : 'none';
     if (desk) {
-      const p = { projeto: dados.meta?.brand, redes: dados.redes.map(r => ({ nome: r.nome, cidr: r.cidr, tipo: r.tipo || 'lan' })), nos: (dados.nodes[est.modo] || []).map(n => ({ id: n.id, nome: n.label || n.nome, camada: n.layer || undefined })) };
+      const p = { nos: (dados.nodes[est.modo] || []).map(n => ({ id: n.id, nome: n.label || n.nome, ...(n.layer ? { camada: n.layer } : {}), ...(n.ip ? { ip: n.ip } : {}) })) };
       code.textContent = fmt === 'yaml' ? toYaml(p) : JSON.stringify(p, null, 2);
       bJson.style.opacity = fmt === 'json' ? '1' : '.45';
       bYaml.style.opacity = fmt === 'yaml' ? '1' : '.45';
