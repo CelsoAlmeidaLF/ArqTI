@@ -71,7 +71,7 @@ interface INoTopologiaExemplo {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
           <h2 style="margin:0;">Topologia &amp; Hiperlink para Banco de Dados</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="bt" (click)="carregarPresetWanVpn_click()">Preset WAN + VPN</button>
+            <button type="button" class="bt" (click)="carregarPresetWanVpn_click()">Preset Internet + LAN</button>
             <button type="button" class="bt" (click)="navegarParaModo('arch')">Arquitetura</button>
             <button type="button" class="bt" (click)="navegarParaModo('bd')">Arquitetura BD</button>
           </div>
@@ -259,12 +259,12 @@ export class AplicacaoArqTiComponent {
 
   public carregarPresetWanVpn_click(): void {
     this.NosArquitetura.set([
-      { id: 'wan-global', nome: 'Internet / WAN Global', camada: 'Borda / WAN', tipoLink: 'fisico' },
-      { id: 'vps-hostinger', nome: 'VPS Hostinger (Hub VPN)', camada: 'Cloud / VPS', tipoLink: 'vpn', cidr: '10.100.0.1/24' },
-      { id: 'vpn-mesh', nome: 'Túnel VPN Mesh (WireGuard)', camada: 'VPN Criptografada', tipoLink: 'vpn', cidr: '10.100.0.0/24' },
+      { id: 'wan-global', nome: 'Internet (Global / WAN)', camada: 'Internet Global', tipoLink: 'fisico', cidr: '0.0.0.0/0' },
+      { id: 'vps-hostinger', nome: 'VPS Hostinger', camada: 'Servidores Públicos', tipoLink: 'fisico', cidr: 'IP público (/32)' },
+      { id: 'vps-cloud-b', nome: 'VPS Cloud B', camada: 'Servidores Públicos', tipoLink: 'fisico', cidr: 'IP público (/32)' },
       { id: 'lan-vivo', nome: 'VIVO Principal', camada: 'LAN Principal', tipoLink: 'fisico', cidr: '192.168.15.0/24' },
       { id: 'lan-tenda', nome: 'TENDA Quarto', camada: 'Sub-rede Interna', tipoLink: 'fisico', cidr: '192.168.2.0/24' },
-      { id: 'db-clientes', nome: 'DB Clientes (PostgreSQL)', camada: 'Dados', tipoLink: 'vpn' }
+      { id: 'db-clientes', nome: 'DB Clientes (PostgreSQL)', camada: 'Dados', tipoLink: 'fisico' }
     ]);
     this.BancosDados.set([
       { id: 'bd-clientes', nome: 'Arquitetura BD — Clientes', onde: 'arch|db-clientes' }
