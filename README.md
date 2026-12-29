@@ -6,7 +6,7 @@ O arquivo já contém o Three.js e as fontes: abre **sem internet** e sem servid
 
 **Abrir o app:** https://celsoalmeidalf.github.io/ArqTI/
 
-Versão 4.1.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
+Versão 4.2.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -50,7 +50,7 @@ Inspecionar, apresentar e editar, sem backend:
 - **Configuração de rede:** na Rede LAN, o lápis lista as redes e os hosts de cada uma.
   - **Rede:** nome, IP da rede (`192.168.10.0`), máscara (`255.255.255.0` ou `24`), gateway, DNS primário e secundário, DHCP e VLAN. Cada rede é um anel do cilindro com cor própria; com mais de 8 hosts, ocupa mais anéis. O gateway da rede principal é o núcleo.
   - **Host:** nome, dispositivo, rede, IP fixo ou DHCP, gateway e DNS próprios (em branco, usa os da rede), a que está ligado, tipo de conexão, MAC e observação. O próximo IP livre vem sugerido.
-- **Bancos de dados:** cada banco é um anel do cilindro e cada tabela é um nó. Veja a seção 2.1.
+- **Bancos de dados:** um globo em que cada nó é um banco ou uma tabela. Veja a seção 2.1.
 - **IP na Bolha DNS:** o IP do servidor aparece dentro do núcleo da bolha, abaixo do logo, com os pontos e anéis passando na frente. Para trocar, use **Projeto → IP do servidor**.
 - **Buscar:** procura em todos os modos por nome, IP, DNS, tipo, tabela ou coluna.
 - **Projetos:** lista de projetos salvos, para abrir, criar, duplicar ou excluir. *Exportar todos* gera um backup único. Importar sempre cria projetos novos, sem trocar os que já existem.
@@ -63,11 +63,13 @@ Inspecionar, apresentar e editar, sem backend:
 ### 2.1 Bancos de dados
 
 - **Acesso:** pela aba **Bancos**, pelo ícone do banco na Arquitetura ou pelo servidor na Rede LAN. A partir do serviço ou servidor, a cena mostra só aquele banco e as tabelas ligadas a ele; o botão no topo volta.
+- **Globo:** os bancos ficam dentro do globo e as tabelas na superfície, em volta do banco delas. Cada banco se liga às suas tabelas. Bancos diferentes se ligam quando há relacionamento entre as tabelas deles.
+- **Tocar em um nó:** o banco mostra as tabelas e as ligações com outros bancos; a tabela mostra colunas e relacionamentos. **Novo nó** pergunta se ele é tabela ou banco.
 - **Banco:** nome da base, sistema (MySQL, MariaDB, PostgreSQL, SQL Server, Oracle ou SQLite) e onde fica: em um serviço ou direto em um servidor.
 - **Tabela:** nasce com a coluna `id` como chave primária automática. Espaços e acentos nos nomes são trocados (`Itens do pedido` vira `Itens_do_pedido`).
 - **Coluna:** tipo, tamanho, chave primária, numeração automática, obrigatória, valor único, valor padrão, descrição e ordem.
 - **Relacionamento:** N:1, 1:N, 1:1 ou N:N. Pode criar a coluna de ligação ou usar uma existente. No N:N o app cria a tabela que liga as duas. Também define o que acontece ao apagar.
-- **Entre bancos:** a ligação aparece em roxo. No SQL ela sai como comentário, porque o banco não garante essa regra; o sistema precisa cuidar dela.
+- **Entre bancos:** a ligação aparece em roxo, de banco para banco. Ao selecionar uma tabela, o app destaca o caminho até a tabela do outro banco. No SQL ela sai como comentário, porque o banco não garante essa regra; o sistema precisa cuidar dela.
 - **Gerar SQL:** copia ou baixa o `.sql` de criação no formato do sistema escolhido. O app não se conecta a nenhum banco nem lê um que já exista.
 - **Quedas:** se o serviço ou o servidor cai, o banco cai junto, e os bancos que dependem das tabelas dele aparecem como afetados.
 

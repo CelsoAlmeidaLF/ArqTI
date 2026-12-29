@@ -75,6 +75,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .no:hover .t,.no:focus-visible .t,.no.sel .t{opacity:1}
 .no[data-k=top]{--c:var(--accent)} .no[data-k=base],.no[data-k=r1]{--c:var(--blue)} .no[data-k=r2]{--c:light-dark(#7a2fbf,#c9a2ff)} .no[data-k=r3]{--c:light-dark(#a3286b,#ff9ccc)}
 .no[data-k=ip] .q::before{background:var(--c)} .no[data-k=ip] .q svg{color:var(--bg)}
+.no.banco .q{inset:-1px} .no.banco .q::before{background:var(--c)} .no.banco .q svg{width:22px;height:22px;color:var(--bg)}
 .no.sel{--c:var(--amber);z-index:900!important}
 .no.sel::before{content:"";position:absolute;inset:-7px;--g:linear-gradient(var(--amber),var(--amber));background:var(--g) 0 0/12px 2px,var(--g) 0 0/2px 12px,var(--g) 100% 0/12px 2px,var(--g) 100% 0/2px 12px,var(--g) 0 100%/12px 2px,var(--g) 0 100%/2px 12px,var(--g) 100% 100%/12px 2px,var(--g) 100% 100%/2px 12px;background-repeat:no-repeat;animation:mira .4s var(--ease)}
 @keyframes mira{from{transform:scale(1.9);opacity:0}}
@@ -313,7 +314,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.1.0', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.2.0', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si e simular quedas.'
 };
 const TAU = Math.PI * 2;
@@ -714,6 +715,7 @@ function aposMudar() {
   est.quedas = est.quedas.filter(k => no(...k.split('|').reverse()));
   if (est.via && !dados.nodes.dns.some(n => n.id === est.via)) est.via = null;
   if (est.banco && !bancoDe(est.banco)) est.banco = '';
+  if (est.foco && !bancoDe(est.foco)) est.foco = '';
   salvar(); construirTudo(); pintarTudo();
 }
 
@@ -737,7 +739,7 @@ const contar = d => MODOS.reduce((t, m) => t + (d?.nodes?.[m] || []).filter(n =>
 /* ============================================================
    3. ESTADO E CONSULTAS
    ============================================================ */
-const est = { modo: 'arch', sel: null, quedas: [], via: null, painel: null, aba: 'detalhes', busca: '', confirma: false, limpo: false, cfg: '', reg: null, host: null, rd: null, apagar: null, tela: null, fm: null, banco: '', volta: null };
+const est = { modo: 'arch', sel: null, quedas: [], via: null, painel: null, aba: 'detalhes', busca: '', confirma: false, limpo: false, cfg: '', reg: null, host: null, rd: null, apagar: null, tela: null, fm: null, banco: '', foco: '', volta: null };
 const no = (id, m = est.modo) => dados.nodes[m].find(n => n.id === id);
 const saidas = id => dados.links[est.modo].filter(l => l.from === id);
 const entradas = id => dados.links[est.modo].filter(l => l.to === id);
@@ -1021,7 +1023,8 @@ function superficieCodigo(geo, rx, ry, w) {
   return o;
 }
 
-const RAIO = { arch: 6.2, dns: 5.6, lan: 6, bd: 6 };
+const RAIO = { arch: 6.2, dns: 5.6, lan: 6, bd: 5.8 };
+const ESFERAS = ['dns', 'bd'];
 const altura = y => alto ? y * 1.55 : y;
 const Y = { top: 3.4, mid: 0, base: -3.4 };
 
@@ -1046,8 +1049,10 @@ function posicoes(m) {
       const f = Math.acos(1 - 2 * (i + .5) / N), t = Math.PI * (1 + Math.sqrt(5)) * i, r = RAIO.dns;
       p[n.id] = new THREE.Vector3(r * Math.sin(f) * Math.cos(t), r * Math.cos(f), r * Math.sin(f) * Math.sin(t));
     });
-  } else if (m === 'lan' || m === 'bd') {
-    (m === 'bd' ? aneisBd() : aneisLan()).forEach((x, k) => x.hosts.forEach((n, i) => {
+  } else if (m === 'bd') {
+    posicoesBd(p);
+  } else if (m === 'lan') {
+    aneisLan().forEach((x, k) => x.hosts.forEach((n, i) => {
       const a = i / x.hosts.length * TAU + (k % 2 ? Math.PI / 6 : 0);
       p[n.id] = new THREE.Vector3(Math.cos(a) * RAIO.lan, altura(x.y), Math.sin(a) * RAIO.lan);
     }));
@@ -1062,6 +1067,31 @@ function posicoes(m) {
   const c = lista.find(n => n.layer === 'center');
   if (c) p[c.id] = new THREE.Vector3();
   return p;
+}
+
+/** Globo dos bancos: cada banco fica dentro do globo e as tabelas dele na superfície, em volta da mesma direção. */
+function posicoesBd(p) {
+  const bs = bancosNaCena(), n = bs.length, cena = tabelasNaCena(), ouro = Math.PI * (3 - Math.sqrt(5)), cima = new THREE.Vector3(0, 1, 0);
+  bs.forEach((b, i) => {
+    let y = n < 3 ? .12 : (i % 2 ? -.22 : .22), a = n === 1 ? 1.5 : .55 - Math.PI / n + i / n * TAU;
+    if (n > 5) { y = .82 * (1 - 2 * (i + .5) / n); a = .55 + i * ouro; }
+    const h = Math.sqrt(1 - y * y), d = new THREE.Vector3(h * Math.sin(a), y, h * Math.cos(a));
+    p[idBanco(b.id)] = d.clone().multiplyScalar(alto ? 4.3 : 3.9);
+    const u = new THREE.Vector3().crossVectors(cima, d).normalize(), v = new THREE.Vector3().crossVectors(d, u);
+    const ts = cena.filter(x => x.banco === b.id), k = ts.length, abre = n === 1 ? (k > 6 ? 2.4 : 1.2) : Math.min(1.1, Math.acos(1 - 2 / n) * .85);
+    ts.forEach((x, j) => {
+      const f = k > 6 ? .4 + (abre - .4) * Math.sqrt(j / (k - 1)) : abre * .75, g = k > 6 ? j * ouro : Math.PI / 2 + j / k * TAU;
+      p[x.id] = d.clone().multiplyScalar(Math.cos(f)).addScaledVector(u, Math.sin(f) * Math.cos(g)).addScaledVector(v, Math.sin(f) * Math.sin(g)).multiplyScalar(RAIO.bd);
+    });
+  });
+}
+/** Ligações do globo: banco e tabela em linha reta; tabelas por fora; bancos entre si em volta do núcleo. */
+function curvaBd(l, a, b) {
+  if (l.contem) return new THREE.LineCurve3(a, b);
+  const m = a.clone().add(b).multiplyScalar(.5), d = m.clone();
+  if (d.length() < .4) d.set(-(a.z - b.z), a.length() * .5, a.x - b.x);        // lados opostos: contorna o núcleo
+  const topo = l.pares ? (l.from < l.to ? 4.5 : 5.1) : RAIO.bd * 1.04;
+  return new THREE.QuadraticBezierCurve3(a, d.setLength(Math.max(.1, 2 * topo - m.length())), b);
 }
 
 /** Curva da ligação: desvia do núcleo pela frente do cilindro. */
@@ -1086,7 +1116,7 @@ function construir(m) {
   const r = RAIO[m];
 
   // envoltório
-  if (m === 'dns') {
+  if (ESFERAS.includes(m)) {
     g.add(superficieCodigo(new THREE.SphereGeometry(r, 48, 32), 3, 1.5, w));
     const mt = linha(cor.accent, cor.claro ? .28 : .17);
     for (let i = 0; i < 6; i++) { const c = circulo(r, 0, mt); c.rotation.set(Math.PI / 2, 0, i / 6 * Math.PI); g.add(c); }
@@ -1095,7 +1125,7 @@ function construir(m) {
     eq.add(regua(r + .35, r + .5, 144, linha(cor.accent, .5), 12), arcos(r + .75, .07, [[0, 1.1], [1.9, 1.7], [4.5, .4]], chapa(cor.live, .7)));
     eq.rotation.set(.35, 0, .2); g.add(eq); w.aro = [eq];
   } else {
-    const an = m === 'lan' ? aneisLan() : m === 'bd' && aneisBd(), meia = altura(an ? Math.max(3.4, an[0].y + 1.3) : 4.6);
+    const an = m === 'lan' && aneisLan(), meia = altura(an ? Math.max(3.4, an[0].y + 1.3) : 4.6);
     w.meia = meia;
     g.add(superficieCodigo(new THREE.CylinderGeometry(r, r, meia * 2, 72, 1, true), 4, meia / 4.6, w));
     g.add(circulo(r, meia, linha(cor.live, .55)), circulo(r, -meia, linha(cor.live, .55)));
@@ -1121,16 +1151,17 @@ function construir(m) {
 
   // ligações
   const rn = (alto ? 3.3 : 2.7) * (m === 'dns' ? 1.04 : 1);
-  for (const l of dados.links[m]) {
+  for (const l of ligCena(m)) {
     const a = w.pos[l.from], b = w.pos[l.to];
     if (!a || !b || (a.distanceTo(b) < .05 && a !== b)) continue;
     const fr = a.clone().setY(0).normalize(), lado = new THREE.Vector3(-fr.z, 0, fr.x);
-    const cv = a === b ? new THREE.CubicBezierCurve3(a, a.clone().addScaledVector(fr, 1.5).addScaledVector(lado, 1.7).setY(a.y + 1.3), a.clone().addScaledVector(fr, 1.5).addScaledVector(lado, -1.7).setY(a.y + 1.3), a) : curva(a, b, rn, no(l.to, m).layer === 'ip'), base = new THREE.Color(l.color);
+    const cv = a === b ? new THREE.CubicBezierCurve3(a, a.clone().addScaledVector(fr, 1.5).addScaledVector(lado, 1.7).setY(a.y + 1.3), a.clone().addScaledVector(fr, 1.5).addScaledVector(lado, -1.7).setY(a.y + 1.3), a) : m === 'bd' ? curvaBd(l, a, b) : curva(a, b, rn, no(l.to, m).layer === 'ip'), base = new THREE.Color(l.color);
     if (cor.claro) base.multiplyScalar(.62);
     const mt = new THREE.MeshBasicMaterial({ color: base, transparent: true, opacity: .5, depthWrite: false });
     const tubo = new THREE.Mesh(new THREE.TubeGeometry(cv, cv.isLineCurve3 ? 1 : 28, .026, 6), mt); tubo.renderOrder = 1;
     const comp = cv.getLength(), fim = Math.max(.6, 1 - .75 / comp), seta = new THREE.Mesh(new THREE.ConeGeometry(.11, .34, 10), mt);
     seta.position.copy(cv.getPointAt(fim)); seta.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), cv.getTangentAt(fim)); seta.renderOrder = 1;
+    if (l.contem) seta.scale.setScalar(.7);
     g.add(tubo, seta);
     w.lig.push({ l, cv, mt, base, tubo, seta, vel: 1.5 / comp, fase: Math.random(), meio: new THREE.Vector3() });
   }
@@ -1158,13 +1189,14 @@ function montarRotulos() {
   box.replaceChildren();
   w.nos = {};
   for (const t of w.tags) box.append(t.el);
-  for (const n of dados.nodes[est.modo]) {
+  for (const n of nosCena(est.modo)) {
     if (n.layer === 'center' || !w.pos[n.id]) continue;
     const el = document.createElement('button');
     el.className = 'no'; el.dataset.no = n.id; el.dataset.k = n.layer;
     if (est.modo === 'lan') el.dataset.k = 'r' + dados.redes.indexOf(redeDe(n)) % 4;
     if (est.modo === 'bd') el.dataset.k = 'r' + dados.bancos.indexOf(bancoDe(n.banco)) % 4;
-    const sub = est.modo === 'bd' ? nCol(n.colunas.length) : est.modo === 'lan' ? (n.nome ? n.ip || 'DHCP' : DISP[n.disp][0]) : est.modo !== 'dns' ? [n.sub, n.portas && ':' + lerPortas(n.portas).slice(0, 2).join(' :')].filter(Boolean).join(' · ') : ehIp(n) ? `${dnsDoIp(n.id).length} DNS` : resumo(n);
+    if (n.layer === 'banco') el.classList.add('banco');
+    const sub = n.layer === 'banco' ? n.sub : est.modo === 'bd' ? nCol(n.colunas.length) : est.modo === 'lan' ? (n.nome ? n.ip || 'DHCP' : DISP[n.disp][0]) : est.modo !== 'dns' ? [n.sub, n.portas && ':' + lerPortas(n.portas).slice(0, 2).join(' :')].filter(Boolean).join(' · ') : ehIp(n) ? `${dnsDoIp(n.id).length} DNS` : resumo(n);
     el.innerHTML = `<span class="q">${svg(n.icon)}</span><span class="t"><b>${esc(n.label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
     box.append(el);
     const t = el.querySelector('.t');
@@ -1175,9 +1207,15 @@ function montarRotulos() {
 }
 /** Atualiza destaque de seleção, simulação de queda e protocolos. */
 function marcar() {
-  const w = mundo[est.modo], s = est.sel, q = est.quedas.length > 0, af = propagar(est.quedas)[est.modo], origem = id => est.quedas.includes(chaveDe(id));
-  const viz = new Set([s]);
-  if (s) dados.links[est.modo].forEach(l => { if (l.from === s) viz.add(l.to); if (l.to === s) viz.add(l.from); });
+  const w = mundo[est.modo], s = marcado(), q = est.quedas.length > 0, af = propagar(est.quedas)[est.modo], origem = id => est.quedas.includes(chaveDe(id));
+  if (est.modo === 'bd') for (const id of [...af]) af.add(idBanco(no(id).banco));      // o banco acompanha as tabelas dele
+  const viz = new Set([s]), longe = new Set(), ligs = ligCena(est.modo);
+  if (s) for (const l of ligs) {
+    if (l.from === s) viz.add(l.to); if (l.to === s) viz.add(l.from);
+    for (const p of l.pares || []) if (p.from === s || p.to === s) { const o = p.from === s ? p.to : p.from; longe.add(o); viz.add(o).add(l.from).add(l.to); }
+  }
+  /** A ligação faz parte do que está selecionado? Entre bancos, segue até a tabela do outro lado. */
+  const toca = l => l.from === s || l.to === s || !!l.pares?.some(p => p.from === s || p.to === s) || (l.contem && longe.has(l.to));
   document.querySelectorAll('.proto').forEach(e => e.remove());
   for (const id in w.nos) {
     const o = w.nos[id], c = o.el.classList;
@@ -1185,12 +1223,12 @@ function marcar() {
     o.el.setAttribute('aria-pressed', id === s);
     o.apagado = q ? !af.has(id) && id !== s : s && !viz.has(id);
   }
-  const muitas = s && saidas(s).length + entradas(s).length > 7;
+  const muitas = s && ligs.filter(l => l.label && toca(l)).length > 7;
   for (const L of w.lig) {
-    const { from, to, label } = L.l, lig = s && (from === s || to === s);
-    const ruim = af.has(from) && af.has(to);
+    const { from, to, label } = L.l, lig = s && toca(L.l);
+    const ruim = L.l.pares ? L.l.pares.some(p => af.has(p.from) && af.has(p.to)) : af.has(from) && af.has(to);
     L.mt.color.set(ruim ? cor.danger : lig ? cor.amber : L.base);
-    L.mt.opacity = ruim || lig ? .95 : s || q ? .12 : cor.claro ? .6 : .5;
+    L.mt.opacity = ruim || lig ? .95 : s || q ? .12 : (cor.claro ? .6 : .5) * (L.l.contem ? .75 : 1);
     L.parada = ruim; L.fraca = (s || q) && !lig;
     L.chip = null;
     if (lig && !muitas && label && !(movel() && est.painel)) { L.cv.getPoint(from === s ? .62 : .38, L.meio); L.chip = document.createElement('div'); L.chip.className = 'proto'; L.chip.textContent = label; $('rotulos').append(L.chip); }
@@ -1225,9 +1263,9 @@ function animar(ms) {
 }
 function passo(dt, direto = false) {
   tempo += dt; quadro++;
-  const m = est.modo, w = mundo[m], esfera = m === 'dns', g = grupos[m], parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const m = est.modo, w = mundo[m], esfera = ESFERAS.includes(m), sel = marcado(), g = grupos[m], parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-  if (ui.girar && !arrastando && !est.sel && !est.quedas.length) alvo.theta += dt * .1;
+  if (ui.girar && !arrastando && !sel && !est.quedas.length) alvo.theta += dt * .1;
   const k = parado || direto ? 1 : 1 - Math.exp(-dt * 6.5);
   cam.theta += (alvo.theta - cam.theta) * k; cam.phi += (alvo.phi - cam.phi) * k; cam.zoom += (alvo.zoom - cam.zoom) * k;
 
@@ -1268,24 +1306,24 @@ function passo(dt, direto = false) {
     o.x = (V.x * .5 + .5) * W; o.y = (-V.y * .5 + .5) * H; o.f = f;
     const vis = !oculto[id] && V.z < 1;
     o.el.style.transform = `translate(${(o.x - 22).toFixed(1)}px,${(o.y - 22).toFixed(1)}px)`;
-    o.el.style.opacity = vis ? ((o.apagado ? .22 : f < 0 && esfera && id !== est.sel ? Math.max(0, Math.min(.7, (Math.hypot(o.x - cx, o.y - cy) - rNuc * .85) / 60)) : f < 0 && id !== est.sel ? (perto(o) ? .2 : .8 + f * .25) : 1) * e).toFixed(2) : 0;
+    o.el.style.opacity = vis ? ((o.apagado ? .22 : f < 0 && esfera && id !== sel ? Math.max(0, Math.min(.7, (Math.hypot(o.x - cx, o.y - cy) - rNuc * .85) / 60)) : f < 0 && id !== sel ? (perto(o) ? .2 : .8 + f * .25) : 1) * e).toFixed(2) : 0;
     o.el.style.visibility = vis ? '' : 'hidden';
     o.el.style.zIndex = 100 + Math.round(f * 90);
     if (vis) fila.push(o);
   }
   // reserva o lugar do IP dentro do núcleo, para nenhum nome cobrir o número
-  const caixaIp = esfera && [cx - rNuc * .8, cy + rNuc * .22, cx + rNuc * .8, cy + rNuc * .56, null];
+  const caixaIp = m === 'dns' && [cx - rNuc * .8, cy + rNuc * .22, cx + rNuc * .8, cy + rNuc * .56, null];
   // esconde textos que se sobrepõem, dando prioridade ao que está na frente
   if (quadro % 6 === 0) {
     const caixas = fila.map(o => [o.x - 18, o.y - 18, o.x + 18, o.y + 18, o]);
     if (caixaIp) caixas.push(caixaIp);
-    fila.sort((a, b) => (b.n.id === est.sel) - (a.n.id === est.sel) || (a.apagado ? 1 : 0) - (b.apagado ? 1 : 0) || b.f - a.f);
+    fila.sort((a, b) => (b.n.id === sel) - (a.n.id === sel) || (a.apagado ? 1 : 0) - (b.apagado ? 1 : 0) || (b.n.layer === 'banco') - (a.n.layer === 'banco') || b.f - a.f);
     for (const o of fila) {
       const dx = Math.max(6 + o.w / 2 - o.x, 0) - Math.max(o.x + o.w / 2 + 6 - W, 0);   // não deixa o texto sair da tela
       if (o.dx !== dx) o.t.style.marginLeft = (o.dx = dx) + 'px';
       const c = [o.x + dx - o.w / 2, o.y + 22, o.x + dx + o.w / 2, o.y + 22 + o.h, o];
       const bate = (o.f < 0 && perto(o)) || caixas.some(q => q[4] !== o && c[0] < q[2] && c[2] > q[0] && c[1] < q[3] && c[3] > q[1]);
-      o.semT = bate && o.n.id !== est.sel;
+      o.semT = bate && o.n.id !== sel;
       o.el.classList.toggle('sem-t', o.semT);
       if (!o.semT) caixas.push(c);
     }
@@ -1337,17 +1375,19 @@ function irModo(m, id = null) {
   selecionar(id); pintarTudo();
 }
 function selecionar(id) {
+  est.foco = est.modo === 'bd' && dados.bancos.find(b => idBanco(b.id) === id)?.id || '';
   est.sel = id && no(id) ? id : null;
-  if (est.modo === 'bd' && est.sel && !mundo.bd.pos[id]) verTodos();
-  const p = est.sel && mundo[est.modo].pos[est.sel];
+  if (marcado() && !mundo[est.modo].pos[id] && est.modo === 'bd') verTodos();
+  const p = mundo[est.modo].pos[marcado()];
   if (p && p.lengthSq() > .01) {               // gira a câmera até o nó, pelo caminho mais curto
     const a = Math.atan2(p.x, p.z) - .38;
     alvo.theta = cam.theta + Math.atan2(Math.sin(a - cam.theta), Math.cos(a - cam.theta));
-    alvo.phi = est.modo === 'dns' ? Math.max(.7, Math.min(2.1, Math.acos(p.y / p.length()) * .5 + .62)) : 1.2;
+    alvo.phi = ESFERAS.includes(est.modo) ? Math.max(.7, Math.min(2.1, Math.acos(p.y / p.length()) * .5 + .62)) : 1.2;
   }
   marcar();
 }
 function tocarNo(id) {
+  if (est.modo === 'bd' && !no(id)) { est.fm = null; selecionar(id); return est.foco && abrirPainel('bd'); }
   const n = no(id); if (!n) return;
   // Bolha DNS com o painel fechado: atalho direto para o cilindro.
   if (est.modo === 'dns' && !est.painel && no(n.targetArch, 'arch')) return abrirNoCilindro(n);
@@ -1415,13 +1455,13 @@ function pintarTudo() {
   document.documentElement.dataset.tema = ui.tema;
   $('m-nome').textContent = dados.meta.brand; $('m-modo').textContent = CFG[est.modo].nome;
   document.querySelectorAll('#abas button').forEach(b => b.setAttribute('aria-selected', b.dataset.modo === est.modo));
-  $('l-nos').textContent = dados.nodes[est.modo].length; $('l-lig').textContent = dados.links[est.modo].length;
+  $('l-nos').textContent = dados.nodes[est.modo].length + (est.modo === 'bd' ? dados.bancos.length : 0); $('l-lig').textContent = dados.links[est.modo].length;
   const av = diagnostico().filter(d => d.tipo === 'aviso').length;
   $('l-diag').className = av ? '' : 'ok';
   $('l-diag').innerHTML = svg(av ? 'alerta' : 'ok') + (av ? `${av} ${av > 1 ? 'avisos' : 'aviso'}` : 'Sem avisos');
   $('f-desfazer').disabled = !passado.length; $('f-refazer').disabled = !futuro.length;
   for (const [id, p] of [['busca', 'busca'], ['editar', 'no'], ['exibir', 'exibir'], ['projeto', 'projeto'], ['projetos', 'projetos']]) $('f-' + id).setAttribute('aria-pressed', est.painel === p || (p === 'no' && SUBPAINEIS.includes(est.painel)) || (p === 'projetos' && est.painel === 'zerar') || (p === 'exibir' && est.painel === 'pin'));
-  const nv = { arch: 'Novo nó', dns: 'Novo DNS', lan: 'Novo host', bd: dados.bancos.length ? 'Nova tabela' : 'Novo banco' }[est.modo];
+  const nv = { arch: 'Novo nó', dns: 'Novo DNS', lan: 'Novo host', bd: dados.bancos.length ? 'Novo nó' : 'Novo banco' }[est.modo];
   $('b-novo').lastChild.textContent = nv; $('vazio').lastElementChild.textContent = nv;
   $('f-editar').setAttribute('aria-label', { arch: 'Editar nós', dns: 'Configurar DNS', lan: 'Configurar rede', bd: 'Configurar bancos' }[est.modo]);
   const f = propagar(est.quedas), nq = est.quedas.length, na = totalDe(f) - nq;
@@ -1706,6 +1746,7 @@ const plano = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u0
 function resultados() {
   const q = plano(est.busca.trim());
   const r = MODOS.flatMap(m => dados.nodes[m].filter(n => !q || plano(`${n.label} ${n.sub} ${NOMES_ICONE[n.icon] || ''} ${m === 'bd' ? `${bancoDe(n.banco).nome} ${n.colunas.map(c => c.nome).join(' ')}` : ''} ${m === 'dns' && !ehIp(n) ? `${n.tipo} ${n.porta} ${n.valor} ${ipDe(n.id)?.label || ''}` : ''} ${n.layer === 'host' ? `${n.ip} ${n.mac} ${DISP[n.disp][0]} ${redeDe(n).nome} ${servicosDoHost(n.id).map(x => x.label).join(' ')}` : ''} ${m === 'arch' ? `${n.portas} ${hostsDoServico(n).map(x => `${x.label} ${x.ip || ''}`).join(' ')}` : ''}`).includes(q)).map(n => item(n, n.layer === 'host' && n.nome ? n.ip || 'DHCP' : m === 'dns' && !ehIp(n) ? resumo(n) : m === 'bd' ? bancoDe(n.banco).nome : CFG[m].nome, m)));
+  r.push(...dados.bancos.filter(b => !q || plano(`${b.nome} ${b.sub} ${SGBD[b.sgbd]} banco`).includes(q)).map(b => item({ id: idBanco(b.id), label: b.nome, icon: 'db' }, 'Banco de dados', 'bd')));
   return r.length ? `<ul class="lista">${r.join('')}</ul>` : `<p class="nota">Nenhum nó com "${esc(est.busca)}".</p>`;
 }
 /* Ao sair de um campo, o painel só é redesenhado depois do clique ou do Tab
@@ -1728,7 +1769,7 @@ const ACOES = {
   tema: v => { ui.tema = v; salvarUi(); document.documentElement.dataset.tema = v; construirTudo(); pintarTudo(); },
   camada: v => editar(() => { no(est.sel).layer = v; }, 'Nó movido de camada'),
   cilindro: () => abrirNoCilindro(no(est.sel)),
-  ir: (v, b) => { est.painel = 'no'; est.aba = 'detalhes'; b.dataset.m === est.modo ? (selecionar(v), abrirPainel('no')) : (irModo(b.dataset.m, v), $('p-corpo').scrollTop = 0); },
+  ir: (v, b) => { if (v.startsWith('banco:')) { est.painel = null; if (est.modo !== 'bd') irModo('bd'); return tocarNo(v); } est.painel = 'no'; est.aba = 'detalhes'; b.dataset.m === est.modo ? (selecionar(v), abrirPainel('no')) : (irModo(b.dataset.m, v), $('p-corpo').scrollTop = 0); },
   listaDns() { if (est.modo !== 'dns') irModo('dns'); est.reg = null; selecionar(null); abrirPainel('dns'); },
   editarDns(v) { est.reg = null; est.aba = 'editar'; selecionar(v); abrirPainel('no'); },
   editarIp(v) { est.aba = 'editar'; selecionar(v); abrirPainel('no'); },
@@ -1893,7 +1934,7 @@ const ACOES = {
   },
   excluirRede() { const id = est.rd.id; editar(() => { dados.redes = dados.redes.filter(d => d.id !== id); }, 'Rede excluída', true); ACOES.listaLan(); },
   novo() {
-    if (est.modo === 'bd') return dados.bancos.length ? ACOES.novaTabela(no(est.sel)?.banco || est.banco || dados.bancos[0].id) : ACOES.novoBanco();
+    if (est.modo === 'bd') return dados.bancos.length ? ACOES.novaTabela(no(est.sel)?.banco || est.foco || est.banco || dados.bancos[0].id) : ACOES.novoBanco();
     if (est.modo === 'lan') {
       const s = est.sel && no(est.sel), d = s?.layer === 'host' ? redeDe(s) : dados.redes[0];
       est.host = rascunhoHost(null, d); selecionar(null); abrirPainel('host');
@@ -2096,7 +2137,7 @@ function salvarImagem() { foto().toBlob(b => baixar(`${nomeArquivo()}-${est.modo
 function fotosRelatorio(modos) {
   const g = { ...est }, u = { ...ui }, c = { ...cam }, a = { ...alvo }, eraAlto = alto, r = {};
   try {
-    Object.assign(est, { tela: [900, 600], limpo: true, painel: null, sel: null, quedas: [], banco: '' });
+    Object.assign(est, { tela: [900, 600], limpo: true, painel: null, sel: null, quedas: [], banco: '', foco: '' });
     Object.assign(ui, { tema: 'claro', fundo: false, nucleo: true, codigo: true });
     document.documentElement.dataset.tema = 'claro'; renderer.setPixelRatio(2);
     medir(); construirTudo();
@@ -2104,7 +2145,7 @@ function fotosRelatorio(modos) {
       est.modo = m; for (const x of MODOS) grupos[x].visible = x === m;
       medir(); montarRotulos(); intro = 1;
       const ex = m === 'dns' && ips()[1], pe = ex && mundo.dns.pos[ex.id];     // com vários IPs, gira para o segundo não ficar atrás do núcleo
-      Object.assign(alvo, { theta: pe ? Math.atan2(pe.x, pe.z) + 1.1 : m === 'lan' || m === 'bd' ? .26 : .55, phi: 1.2, zoom: 1 }); Object.assign(cam, alvo);
+      Object.assign(alvo, { theta: pe ? Math.atan2(pe.x, pe.z) + 1.1 : m === 'lan' ? .26 : .55, phi: 1.2, zoom: 1 }); Object.assign(cam, alvo);
       for (let i = 0; i < 8; i++) passo(.001, true);
       r[m] = foto().toDataURL('image/jpeg', .88);
     }
@@ -2426,11 +2467,30 @@ function tabelasNaCena() {
   for (const l of dados.links.bd) { if (ids.has(l.from)) v.add(l.to); if (ids.has(l.to)) v.add(l.from); }
   return dados.nodes.bd.filter(t => v.has(t.id));
 }
-function aneisBd() {
-  const cena = tabelasNaCena(), g = dados.bancos.map(b => [b, cena.filter(t => t.banco === b.id)]).filter(x => !est.banco || x[1].length || x[0].id === est.banco);
-  return empilhar(g.length ? g : [[{ nome: '' }, []]]);
+/** Bancos na cena: todos, ou o escolhido e os que têm tabelas ligadas a ele. */
+function bancosNaCena() {
+  const v = new Set(tabelasNaCena().map(t => t.banco));
+  return dados.bancos.filter(b => !est.banco || b.id === est.banco || v.has(b.id));
 }
-/** Abre um banco no cilindro, a partir do serviço ou do servidor. */
+const idBanco = id => 'banco:' + id;
+/** Nó destacado na cena: a tabela selecionada ou o banco em foco. */
+const marcado = () => est.sel || (est.modo === 'bd' && est.foco ? idBanco(est.foco) : null);
+/** Nós e ligações desenhados. No globo, os bancos entram como nós e as ligações entre bancos são somadas por par. */
+const nosCena = m => m !== 'bd' ? dados.nodes[m] : [...bancosNaCena().map(b => ({ id: idBanco(b.id), banco: b.id, layer: 'banco', label: b.nome, icon: 'db', sub: nTab(tabelasDe(b.id).length) })), ...tabelasNaCena()];
+function ligCena(m) {
+  if (m !== 'bd') return dados.links[m];
+  const cena = tabelasNaCena(), v = new Set(cena.map(t => t.id)), entre = {};
+  const r = cena.map(t => ({ id: 'tem:' + t.id, from: idBanco(t.banco), to: t.id, label: '', color: '#38bdf8', contem: true }));
+  for (const l of dados.links.bd) {
+    if (!v.has(l.from) || !v.has(l.to)) continue;
+    if (!cruza(l)) { r.push(l); continue; }
+    const from = idBanco(no(l.from, 'bd').banco), to = idBanco(no(l.to, 'bd').banco);
+    (entre[from + '>' + to] ||= { id: from + '>' + to, from, to, color: COR_CRUZA, pares: [] }).pares.push(l);
+  }
+  for (const e of Object.values(entre)) r.push({ ...e, label: e.pares.length > 1 ? `${e.pares.length} ligações` : e.pares[0].label });
+  return r;
+}
+/** Abre um banco no globo, a partir do serviço ou do servidor. */
 function verBanco(id, volta = null) {
   est.banco = id; est.volta = volta; est.painel = movel() ? null : 'bd';
   construir('bd'); irModo('bd');
@@ -2513,6 +2573,7 @@ const opTabelas = v => dados.bancos.map(b => grupoOp(b.nome, tabelasDe(b.id).map
 const fErro = '<p class="erro" id="x-erro" role="alert"></p>';
 const fPe = (cancela, salva, rot) => `${fErro}<div class="par"><button class="bt" data-a="${cancela}">Cancelar</button><button class="bt p" id="x-ok" data-a="${salva}">${rot}</button></div>`;
 const falhaX = (k, msg) => { $('x-erro').textContent = msg; $('x-' + k)?.focus(); };
+const segNo = v => `<section><div class="campo">O nó é${seg([['tabela', 'Tabela'], ['banco', 'Banco']], v, 'tipoNo')}</div></section>`;
 const itemTab = t => `<li><button data-a="ir" data-m="bd" data-v="${esc(t.id)}">${svg('tabela')}<span>${esc(t.label)}</span><em>${nCol(t.colunas.length)}</em></button></li>`;
 
 /** Bloco "Banco de dados" na ficha do serviço ou do servidor. */
@@ -2527,25 +2588,26 @@ Object.assign(VISTAS, {
   bd() {
     const nt = dados.nodes.bd.length, nb = dados.bancos.length;
     if (!nb) return ['Bancos de dados', 'Nenhum banco ainda', '<p>Crie um banco, monte as tabelas com as colunas e ligue umas às outras, inclusive entre bancos diferentes.</p><button class="bt p" data-a="novoBanco">Criar banco de dados</button>'];
-    const l = est.banco ? [bancoDe(est.banco)] : dados.bancos;
+    const um = est.foco || est.banco, l = um ? [bancoDe(um)] : dados.bancos, fora = um ? dados.links.bd.filter(x => cruza(x) && [x.from, x.to].some(i => no(i, 'bd').banco === um)) : [];
     return ['Bancos de dados', `${nTab(nt)} em ${nb} ${nb === 1 ? 'banco' : 'bancos'}`, `<div class="par"><button class="bt p" data-a="novo">Nova tabela</button><button class="bt" data-a="novoBanco">Novo banco</button></div>
-      ${est.banco && nb > 1 ? '<button class="bt" data-a="todosBancos">Mostrar todos os bancos</button>' : ''}
+      ${um && nb > 1 ? '<button class="bt" data-a="todosBancos">Mostrar todos os bancos</button>' : ''}
       ${l.map(b => `<section><div class="gr"><h3>${esc(b.nome)}<small>${[SGBD[b.sgbd], lugar(b) && `em ${esc(lugar(b))}`].filter(Boolean).join(' · ')}</small></h3><button class="bt" data-a="editarBanco" data-v="${esc(b.id)}">Editar banco</button></div>
         ${b.sub ? `<p class="nota">${esc(b.sub)}</p>` : ''}
         ${tabelasDe(b.id).length ? `<ul class="lista">${tabelasDe(b.id).map(itemTab).join('')}</ul>` : '<p class="nota">Nenhuma tabela neste banco.</p>'}
         <div class="par">${!est.banco && nb > 1 ? `<button class="bt" data-a="soBanco" data-v="${esc(b.id)}">Ver só este</button>` : ''}<button class="bt" data-a="verSql" data-v="${esc(b.id)}">Gerar SQL</button></div></section>`).join('')}
+      ${fora.length ? `<section><h3>Ligações com outros bancos</h3><ul class="lista cols">${fora.map(x => { const a = no(x.from, 'bd'), b = no(x.to, 'bd'); return `<li><button data-a="ir" data-m="bd" data-v="${esc(a.banco === um ? a.id : b.id)}">${svg('tabela')}<span>${esc(nomeTab(a))}<small>aponta para ${esc(nomeTab(b))}</small></span><em>${x.label}</em></button></li>`; }).join('')}</ul></section>` : ''}
       <button class="bt" data-a="relatorio" data-v="bd">Relatório de bancos em PDF</button>`];
   },
   banco() {
     const f = est.fm, n = f.id && tabelasDe(f.id).length;
-    return [f.id ? 'Editar banco' : 'Novo banco', 'Nome, sistema e onde fica', `<section>${fTexto('nome', 'Nome da base', 'Ex.: loja')}${fLista('sgbd', 'Sistema', opcoes(Object.entries(SGBD), f.sgbd))}
+    return [f.id ? 'Editar banco' : 'Novo banco', 'Nome, sistema e onde fica', `${f.id || f.onde || !dados.bancos.length ? '' : segNo('banco')}<section>${fTexto('nome', 'Nome da base', 'Ex.: loja')}${fLista('sgbd', 'Sistema', opcoes(Object.entries(SGBD), f.sgbd))}
       ${fLista('onde', 'Onde fica (opcional)', opcoes([['', 'Não informado']], f.onde) + grupoOp('Serviços', dados.nodes.arch.slice().sort((a, b) => (b.icon === 'db') - (a.icon === 'db')).map(x => ['arch|' + x.id, x.label]), f.onde) + grupoOp('Servidores e hosts', dados.nodes.lan.filter(x => x.layer === 'host').map(x => ['lan|' + x.id, nomeHost(x)]), f.onde))}
       ${fTexto('sub', 'Descrição (opcional)', 'Ex.: vendas e estoque', 'maxlength="120"')}</section>${fPe('listaBd', 'salvarBanco', f.id ? 'Salvar' : 'Criar banco')}
       ${f.id ? est.confirma ? `<div class="impacto on"><p><b>Excluir ${esc(f.nome)}?</b></p><p class="nota">${n ? `${nTab(n)} e os relacionamentos também saem.` : 'O banco não tem tabelas.'}</p><div class="par"><button class="bt" data-a="nao">Cancelar</button><button class="bt r" data-a="excluirBanco">Excluir</button></div></div>` : '<button class="bt r" data-a="pedir">Excluir banco</button>' : ''}`, 'listaBd'];
   },
   tab() {
     const f = est.fm;
-    return [f.id ? 'Editar tabela' : 'Nova tabela', f.id ? 'Nome, banco e descrição' : 'Já nasce com a coluna id', `<section>${fTexto('nome', 'Nome da tabela', 'Ex.: pedidos')}${fLista('banco', 'Banco', opcoes(dados.bancos.map(b => [b.id, b.nome]), f.banco))}${fTexto('sub', 'Descrição (opcional)', 'Ex.: pedidos feitos no site', 'maxlength="120"')}</section>
+    return [f.id ? 'Editar tabela' : 'Nova tabela', f.id ? 'Nome, banco e descrição' : 'Já nasce com a coluna id', `${f.id ? '' : segNo('tabela')}<section>${fTexto('nome', 'Nome da tabela', 'Ex.: pedidos')}${fLista('banco', 'Banco', opcoes(dados.bancos.map(b => [b.id, b.nome]), f.banco))}${fTexto('sub', 'Descrição (opcional)', 'Ex.: pedidos feitos no site', 'maxlength="120"')}</section>
       ${fPe(f.id ? 'verTabela' : 'listaBd', 'salvarTabela', f.id ? 'Salvar' : 'Criar tabela')}${f.id ? '<button class="bt r" data-a="excluir">Excluir tabela</button>' : ''}`, f.id ? 'verTabela' : 'listaBd'];
   },
   col() {
@@ -2603,6 +2665,11 @@ Object.assign(ACOES, {
   abrirBanco: id => verBanco(id, { modo: est.modo, id: est.sel }),
   irLugar(k) { const [m, id] = k.split('|'); est.painel = 'no'; est.aba = 'detalhes'; irModo(m, id); $('p-corpo').scrollTop = 0; },
   novoBanco(onde) { est.fm = { id: null, nome: '', sgbd: dados.bancos.at(-1)?.sgbd || 'mysql', onde: onde || '', sub: '' }; if (est.modo !== 'bd') { verTodos(); irModo('bd'); } selecionar(null); abrirPainel('banco'); focar('nome'); },
+  tipoNo(v) {
+    const { nome, sub } = est.fm; if ((v === 'banco') === (est.painel === 'banco')) return;
+    if (v === 'banco') ACOES.novoBanco(); else ACOES.novaTabela(est.banco || dados.bancos[0].id);
+    Object.assign(est.fm, { nome, sub }); pintarPainel(); focar('nome');
+  },
   editarBanco(id) { est.fm = { ...bancoDe(id) }; selecionar(null); abrirPainel('banco'); },
   salvarBanco() {
     const f = est.fm, nome = ident(f.nome), novo = !f.id, id = f.id || novoId('bd');
