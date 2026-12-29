@@ -287,7 +287,7 @@ body.limpo :is(#quedas,#b-novo,#abas,#rail,#leitura,#painel,#via){display:none}
 
 <nav id="abas" class="hud" role="tablist" aria-label="Modo de visualização"></nav>
 <aside id="hud-manifesto" aria-label="Manifesto JSON/YAML" style="display:none;position:fixed;top:92px;right:28px;bottom:76px;width:min(30vw,380px);pointer-events:none;flex-direction:column;gap:8px;background:transparent;border:none;font-family:'Roboto Mono Variable','IBM Plex Mono',monospace;font-size:12.5px;line-height:1.5;color:var(--live,#6FCF97);text-shadow:0 0 10px rgba(111,207,151,.28);opacity:.88;z-index:8;">
-  <div style="display:flex;gap:8px;align-items:center;pointer-events:auto;">
+  <div id="hm-drag" style="display:flex;gap:8px;align-items:center;pointer-events:auto;cursor:grab;user-select:none;">
     <span style="font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.7;">Manifesto</span>
     <button type="button" id="hm-json" style="background:transparent;border:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;opacity:.95;">JSON</button>
     <span style="opacity:.4;">|</span>
@@ -350,7 +350,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.8', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.7.9', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -3628,8 +3628,40 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
   const bOff = document.getElementById('hm-off');
   const bCopy = document.getElementById('hm-copy');
   const bOn = document.getElementById('hm-on');
+  const handle = document.getElementById('hm-drag');
   if (!hud || !code) return;
   let fmt = 'yaml';
+  try {
+    const pos = JSON.parse(localStorage.getItem('arqti.hudPos') || 'null');
+    if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
+      hud.style.right = 'auto'; hud.style.left = `${pos.left}px`; hud.style.top = `${pos.top}px`;
+    }
+  } catch {}
+  if (handle) {
+    let drag = false, ox = 0, oy = 0;
+    handle.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      const r = hud.getBoundingClientRect();
+      drag = true; ox = e.clientX - r.left; oy = e.clientY - r.top;
+      hud.style.right = 'auto'; hud.style.bottom = 'auto';
+      hud.style.height = `${Math.max(180, r.height)}px`;
+      handle.style.cursor = 'grabbing';
+      handle.setPointerCapture?.(e.pointerId);
+    });
+    handle.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const left = Math.max(8, Math.min(window.innerWidth - 180, e.clientX - ox));
+      const top = Math.max(8, Math.min(window.innerHeight - 80, e.clientY - oy));
+      hud.style.left = `${left}px`; hud.style.top = `${top}px`;
+    });
+    const soltar = () => {
+      if (!drag) return;
+      drag = false; handle.style.cursor = 'grab';
+      localStorage.setItem('arqti.hudPos', JSON.stringify({ left: parseFloat(hud.style.left) || 24, top: parseFloat(hud.style.top) || 92 }));
+    };
+    handle.addEventListener('pointerup', soltar);
+    handle.addEventListener('pointercancel', soltar);
+  }
   const toYaml = (obj, ind = 0) => {
     const sp = '  '.repeat(ind);
     if (obj === null || obj === undefined) return 'null';
