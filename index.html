@@ -1093,8 +1093,8 @@ function spriteNucleo(titulo, l1, l2, proj) {
     linhaTxt(l2, 619 + d, 48, '500 ' + mono, cor.muted);
   }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: cor.claro ? .55 : .42, depthWrite: false }));
-  s.scale.setScalar(alto ? 5.6 : 4.2); s.renderOrder = .6;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: cor.claro ? .35 : .25, depthWrite: false }));
+  s.scale.setScalar(alto ? 4.8 : 3.6); s.renderOrder = .6;
   return s;
 }
 const TXT_NUCLEO = {
@@ -1111,19 +1111,19 @@ function mostrarNucleo(m, w = mundo[m]) {
   w.nucleo.visible = ui.nucleo || m === 'dns';
   for (const o of w.nucleo.children) o.visible = ui.nucleo || o === w.legenda;
 }
-/** Núcleo: casca de pontos ("ghost") menor e mais discreta dentro de anéis segmentados que giram. */
-const escala = m => (alto ? .92 : .74) * (m === 'dns' ? 1.04 : 1);
+/** Núcleo: casca de pontos ("ghost") ainda menor e mais discreta em todas as abas. */
+const escala = m => (alto ? .8 : .65) * (m === 'dns' ? 1.04 : 1);
 function criarNucleo(m, w) {
   const g = new THREE.Group(), k = escala(m), legenda = spriteNucleo(...TXT_NUCLEO[m]());
-  if (m === 'dns') { legenda.scale.multiplyScalar(1.04); legenda.material.opacity = cor.claro ? .5 : .38; }   // conteúdo da bolha em segundo plano
+  if (m === 'dns') { legenda.scale.multiplyScalar(1.04); legenda.material.opacity = cor.claro ? .32 : .22; }   // conteúdo da bolha em segundo plano
   // máscara de profundidade: metade de trás do núcleo fica atrás da legenda; a da frente passa sobre eles
   const mascara = new THREE.Sprite(new THREE.SpriteMaterial({ map: legenda.material.map, alphaTest: .5, colorWrite: false }));
   mascara.scale.copy(legenda.scale); mascara.renderOrder = .5;
-  const casca = new THREE.Points(new THREE.IcosahedronGeometry(2.05 * k, 9), new THREE.PointsMaterial({ color: cor.live, size: m === 'dns' ? .04 : .034, transparent: true, opacity: cor.claro ? .26 : m === 'dns' ? .16 : .14, depthWrite: false, blending: brilho() }));
-  const fio = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.92 * k, 1)), linha(cor.accent, .09));
-  const a1 = arcos(2.45 * k, .055, [[0, 1.5], [2, .5], [3.2, 1.9], [5.6, .3]], chapa(cor.accent, m === 'dns' ? .22 : .4));
-  const a2 = arcos(2.72 * k, .028, [[.4, 2.4], [3.4, .3], [4.2, 1.6]], chapa(cor.live, m === 'dns' ? .18 : .35));
-  const a3 = regua(2.6 * k, 2.68 * k, 72, linha(cor.accent, .22));
+  const casca = new THREE.Points(new THREE.IcosahedronGeometry(2.05 * k, 9), new THREE.PointsMaterial({ color: cor.live, size: m === 'dns' ? .032 : .028, transparent: true, opacity: cor.claro ? .16 : m === 'dns' ? .1 : .08, depthWrite: false, blending: brilho() }));
+  const fio = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.92 * k, 1)), linha(cor.accent, .05));
+  const a1 = arcos(2.45 * k, .045, [[0, 1.5], [2, .5], [3.2, 1.9], [5.6, .3]], chapa(cor.accent, m === 'dns' ? .14 : .22));
+  const a2 = arcos(2.72 * k, .022, [[.4, 2.4], [3.4, .3], [4.2, 1.6]], chapa(cor.live, m === 'dns' ? .12 : .18));
+  const a3 = regua(2.6 * k, 2.68 * k, 72, linha(cor.accent, .12));
   a1.rotation.set(.42, 0, .18); a2.rotation.set(-.5, 0, .32); a3.rotation.copy(a1.rotation);
   g.add(casca, fio, a1, a2, a3);
   g.traverse(o => { o.renderOrder = 3; });
