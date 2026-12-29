@@ -47,11 +47,11 @@ jobs:
           mkdir -p site/hom
           if [ -f prod-src/angular.json ]; then
             cd prod-src && npm install --legacy-peer-deps && npx ng build --base-href /ArqTI/ && cd ..
-            cp -r prod-src/dist/stk-wb-app-arqti/browser/* site/
+            cp -r prod-src/dist/*/browser/* site/
           else
             cp -r prod-src/* site/ || true
           fi
-          cp -r hom-src/dist/stk-wb-app-arqti/browser/* site/hom/
+          cp -r hom-src/dist/*/browser/* site/hom/
           rm -rf site/hom/.git
 
       - name: Upload Pages artifact
