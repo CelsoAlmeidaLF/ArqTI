@@ -13,6 +13,8 @@ interface INoTopologiaExemplo {
   readonly id: string;
   readonly nome: string;
   readonly camada: string;
+  readonly tipoLink?: 'fisico' | 'vpn';
+  readonly cidr?: string;
 }
 
 @Component({
@@ -68,7 +70,8 @@ interface INoTopologiaExemplo {
       <section class="hud" style="padding:16px;border-radius:12px;margin-bottom:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
           <h2 style="margin:0;">Topologia &amp; Hiperlink para Banco de Dados</h2>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="bt" (click)="carregarPresetWanVpn_click()">Preset WAN + VPN</button>
             <button type="button" class="bt" (click)="navegarParaModo('arch')">Arquitetura</button>
             <button type="button" class="bt" (click)="navegarParaModo('bd')">Arquitetura BD</button>
           </div>
@@ -77,9 +80,20 @@ interface INoTopologiaExemplo {
         @if (ModoAtivo() === 'arch') {
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
             @for (no of NosArquitetura(); track no.id) {
-              <article style="padding:12px;border:1px solid var(--line, #2C3733);border-radius:10px;background:var(--surface-2, #202824);">
-                <small style="opacity:.75;">{{ no.camada }}</small>
-                <div style="font-weight:600;margin:4px 0 8px;">{{ no.nome }}</div>
+              <article
+                style="padding:12px;border-radius:10px;background:var(--surface-2, #202824);"
+                [style.border]="no.tipoLink === 'vpn' ? '1px dashed var(--info, #7FA6CF)' : '1px solid var(--line, #2C3733)'"
+              >
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <small style="opacity:.75;">{{ no.camada }}</small>
+                  @if (no.tipoLink === 'vpn') {
+                    <small style="color:var(--info, #7FA6CF);font-family:'IBM Plex Mono',monospace;">VPN</small>
+                  }
+                </div>
+                <div style="font-weight:600;margin:4px 0 4px;">{{ no.nome }}</div>
+                @if (no.cidr) {
+                  <div style="font-size:.82rem;opacity:.8;font-family:'IBM Plex Mono',monospace;margin-bottom:8px;">{{ no.cidr }}</div>
+                }
                 @if (ObterBancoDoNo('arch', no.id); as banco) {
                   <button
                     type="button"
@@ -241,6 +255,22 @@ export class AplicacaoArqTiComponent {
 
   public botaoAlternarSenha_click(): void {
     this.SenhaVisivel.update((visivel) => !visivel);
+  }
+
+  public carregarPresetWanVpn_click(): void {
+    this.NosArquitetura.set([
+      { id: 'wan-global', nome: 'Internet / WAN Global', camada: 'Borda / WAN', tipoLink: 'fisico' },
+      { id: 'vps-hostinger', nome: 'VPS Hostinger (Hub VPN)', camada: 'Cloud / VPS', tipoLink: 'vpn', cidr: '10.100.0.1/24' },
+      { id: 'vpn-mesh', nome: 'Túnel VPN Mesh (WireGuard)', camada: 'VPN Criptografada', tipoLink: 'vpn', cidr: '10.100.0.0/24' },
+      { id: 'lan-vivo', nome: 'VIVO Principal', camada: 'LAN Principal', tipoLink: 'fisico', cidr: '192.168.15.0/24' },
+      { id: 'lan-tenda', nome: 'TENDA Quarto', camada: 'Sub-rede Interna', tipoLink: 'fisico', cidr: '192.168.2.0/24' },
+      { id: 'db-clientes', nome: 'DB Clientes (PostgreSQL)', camada: 'Dados', tipoLink: 'vpn' }
+    ]);
+    this.BancosDados.set([
+      { id: 'bd-clientes', nome: 'Arquitetura BD — Clientes', onde: 'arch|db-clientes' }
+    ]);
+    this.ModoAtivo.set('arch');
+    this.BancoFocadoId.set(null);
   }
 
   public ObterBancoDoNo(modo: ModoVisualizacao, identificadorNo: string): IBancoDados | null {
