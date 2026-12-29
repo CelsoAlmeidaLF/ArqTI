@@ -348,7 +348,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.5', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.7.6', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -3658,7 +3658,30 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
     hud.style.display = desk && ativo ? 'flex' : 'none';
     bOn.style.display = desk && !ativo ? 'block' : 'none';
     if (desk && ativo) {
-      const p = { nos: (dados.nodes[est.modo] || []).map(mapearNo) };
+      const p = est.modo === 'lan'
+        ? {
+            redes: dados.redes.map(r => {
+              const f = r.cidr && r.cidr !== '0.0.0.0/0' ? faixa(r.cidr) : null;
+              const obj = { nome: r.nome };
+              if (r.cidr) obj.cidr = r.cidr;
+              if (f?.mascara) obj.mascara = f.mascara;
+              else if (r.cidr === '0.0.0.0/0') obj.mascara = '0.0.0.0';
+              if (r.gateway) obj.gateway = r.gateway;
+              if (r.dns1) obj.dns_primario = r.dns1;
+              if (r.dns2) obj.dns_secundario = r.dns2;
+              if (r.dhcpIni && r.dhcpFim) obj.dhcp = `${r.dhcpIni} - ${r.dhcpFim}`;
+              if (r.vlan) obj.vlan = r.vlan;
+              const hs = (dados.nodes.lan || []).filter(h => h.layer === 'host' && h.rede === r.id);
+              if (hs.length) obj.hosts = hs.map(h => {
+                const hi = { nome: h.nome || h.label || h.id };
+                if (h.ip) hi.ip = h.ip;
+                if (h.mac) hi.mac = h.mac;
+                return hi;
+              });
+              return obj;
+            })
+          }
+        : { nos: (dados.nodes[est.modo] || []).map(mapearNo) };
       code.textContent = fmt === 'yaml' ? toYaml(p) : JSON.stringify(p, null, 2);
       bJson.style.opacity = fmt === 'json' ? '1' : '.45';
       bYaml.style.opacity = fmt === 'yaml' ? '1' : '.45';
