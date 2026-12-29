@@ -348,7 +348,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.3', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.7.4', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -3641,7 +3641,8 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
     if (n.desc || n.sub) item.descricao = n.desc || n.sub;
     if (n.tech) item.tecnologia = n.tech;
     if (n.portas) item.portas = n.portas;
-    const dns = n.dns || n.dns1;
+    const dnsVinculados = (dados.nodes.dns || []).filter(r => r.targetArch === n.id).map(r => r.label);
+    const dns = n.dns || n.dns1 || (dnsVinculados.length ? dnsVinculados.join(', ') : '');
     if (dns) item.dns = dns;
     if (n.ip) item.ip = n.ip;
     if (n.hosts?.length) {
