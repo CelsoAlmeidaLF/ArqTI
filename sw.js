@@ -1,5 +1,5 @@
 // ArqTI: guarda o app no aparelho para abrir sem internet.
-const CACHE = 'arqti-4.8.0';
+const CACHE = 'arqti-4.7.0';
 const ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'icone-mascara-512.png', 'icone-180.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' }))))));
