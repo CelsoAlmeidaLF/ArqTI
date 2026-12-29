@@ -2004,6 +2004,19 @@ function vinculos(tit, itens, vazioTxt, tipo, rot, disp) {
 const doisPontos = p => p ? ':' + lerPortas(p).join(' :') : '';
 
 const VISTAS = {
+  ecossistema() {
+    const secoes = [
+      ['dns', 'Esfera · DNS & IPs Públicos', dados.nodes.dns, '#7FA6CF'],
+      ['arch', 'Cilindro · Arquitetura & Serviços', dados.nodes.arch, '#6FCF97'],
+      ['lan', 'Anéis · Rede Local & WAN', dados.nodes.lan, '#E0C185'],
+      ['bd', 'Grade · Bancos & Tabelas', dados.nodes.bd, '#a78bfa']
+    ].map(([m, tit, lista, corSec]) => {
+      const itens = lista.map(n => [n, m, m === 'lan' ? (redeDe(n)?.nome || 'LAN') : m === 'arch' ? (n.layer || 'serviço') : m === 'bd' ? (bancoDe(n.banco)?.nome || 'BD') : (ehIp(n) ? 'IP' : 'DNS')]);
+      return `<section><h3 style="color:${corSec};">${tit} <small>(${lista.length})</small></h3>${itens.length ? `<ul class="lista">${itens.map(([n, mod, tag]) => `<li class="pj"><button data-a="ir" data-m="${mod}" data-v="${esc(n.id)}"><span>${esc(mod === 'lan' ? nomeHost(n) : (n.label || n.nome || n.id))}</span><em>${esc(tag)}</em></button></li>`).join('')}</ul>` : '<p class="nota">Nenhum item nesta camada.</p>'}</section>`;
+    }).join('');
+    const total = MODOS.reduce((s, m) => s + dados.nodes[m].length, 0);
+    return ['Ecossistema completo', `${total} nós em 4 topologias (DNS · Arch · LAN/WAN · BD)`, `<p class="nota">Visão unificada de todas as camadas. Clique em qualquer item para saltar direto para a cena 3D correspondente.</p>${secoes}`];
+  },
   quedas() {
     const f = propagar(est.quedas), o = est.quedas.map(k => { const [m, id] = k.split('|'); return [no(id, m), m, CFG[m].nome]; });
     const grupos3 = MODOS.map(m => [m, itensDe(f, m).filter(n => !est.quedas.includes(chaveDe(n.id, m)))]).filter(x => x[1].length);
@@ -2024,7 +2037,7 @@ const VISTAS = {
   },
   lan() {
     const t = dados.nodes.lan.length - 1;
-    return ['Configuração de rede', `${t} ${t === 1 ? 'host' : 'hosts'} em ${dados.redes.length} ${dados.redes.length === 1 ? 'rede' : 'redes'}`, `<div class="par" style="flex-wrap:wrap;gap:6px;"><button class="bt p" data-a="novo">Novo host</button><button class="bt" data-a="novaRede">Nova rede</button><button class="bt" data-a="alternarEdicao">${ui.editando ? 'Modo Edição' : 'Modo Visualização'}</button><button class="bt" data-a="desfazerAcao"${passado.length ? '' : ' disabled'}>Desfazer</button><button class="bt" data-a="refazerAcao"${futuro.length ? '' : ' disabled'}>Refazer</button></div>
+    return ['Configuração de rede', `${t} ${t === 1 ? 'host' : 'hosts'} em ${dados.redes.length} ${dados.redes.length === 1 ? 'rede' : 'redes'}`, `<div class="par" style="flex-wrap:wrap;gap:6px;"><button class="bt p" data-a="novo">Novo host</button><button class="bt" data-a="novaRede">Nova rede</button><button class="bt" data-a="abrirEco">Ecossistema</button><button class="bt" data-a="alternarEdicao">${ui.editando ? 'Modo Edição' : 'Modo Visualização'}</button><button class="bt" data-a="desfazerAcao"${passado.length ? '' : ' disabled'}>Desfazer</button><button class="bt" data-a="refazerAcao"${futuro.length ? '' : ' disabled'}>Refazer</button></div>
       ${dados.redes.map(d => {
         const hs = hostsDe(d.id).sort((a, b) => (ipNum(a.ip) ?? 1e12) - (ipNum(b.ip) ?? 1e12)), f = faixa(d.cidr);
         return `<section><div class="gr"><h3>${esc(d.nome)}<small>${esc(d.cidr || 'Sem faixa de IPs')}${f ? ` · ${hs.length} de ${f.hosts.toLocaleString('pt-BR')} IPs` : ''}</small></h3><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="bt" data-a="subirRede" data-v="${esc(d.id)}" title="Subir rede" aria-label="Subir rede">↑</button><button class="bt" data-a="descerRede" data-v="${esc(d.id)}" title="Descer rede" aria-label="Descer rede">↓</button><button class="bt" data-a="duplicarRede" data-v="${esc(d.id)}" title="Duplicar rede">Duplicar</button><button class="bt" data-a="editarRede" data-v="${esc(d.id)}">Editar rede</button></div></div>
@@ -2327,6 +2340,7 @@ const ACOES = {
   atrib: v => { est.host.atrib = v; pintarPainel(); },
   listaLan() { if (est.modo !== 'lan') irModo('lan'); est.host = est.rd = null; selecionar(null); abrirPainel('lan'); },
   editarHost(v) { est.host = null; est.aba = 'editar'; selecionar(v); abrirPainel('no'); },
+  abrirEco() { abrirPainel('ecossistema'); },
   alternarEdicao() { ui.editando = !ui.editando; salvarUi(); pintarPainel(); toast(ui.editando ? 'Modo Edição ativo' : 'Modo Visualização (somente leitura)'); },
   desfazerAcao() { desfazer(); },
   refazerAcao() { refazer(); },
