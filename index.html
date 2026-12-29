@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>ArqTI</title>
-<meta name="claude:search" content="Visualizador e editor 3D de arquitetura de TI em português: cilindro de camadas com APIs e bancos, bolha de registros DNS e rede LAN. Permite selecionar nós, editar ligações, simular quedas, ver diagnóstico, exportar e importar. Visual cyberpunk de HUD holográfico com chuva de código, nos temas escuro e claro.">
+<meta name="description" content="Visualizador e editor 3D de arquitetura de TI em português: cilindro de camadas com APIs e bancos, bolha de registros DNS e rede LAN.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070e18">
 <style>
@@ -304,7 +304,7 @@ body.limpo :is(#quedas,#b-novo,#abas,#rail,#leitura,#painel,#via){display:none}
 <div id="cofre" hidden role="dialog" aria-modal="true" aria-label="Aplicativo bloqueado">
   <div class="hud cx">
     <svg viewBox="0 0 24 24" class="i" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></svg>
-    <form id="c-form"><h2>ArqTI bloqueado</h2><button type="button" class="bt p" id="c-bio" hidden><svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M12 11v3a8 8 0 0 1-1.500 5M8 13v-2a4 4 0 0 1 8 0v2a13 13 0 0 1-1.500 7M4.500 14v-3a7.500 7.500 0 0 1 15 0v3.500"/></svg>Usar biometria</button><label class="campo">PIN<input id="c-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></label><p class="erro" id="c-erro" role="alert"></p><button class="bt p" id="c-abrir">Abrir</button><button type="button" class="bt lk" id="c-esqueci">Esqueci o PIN</button></form>
+    <form id="c-form"><h2>ArqTI bloqueado</h2><button type="button" class="bt p" id="c-bio" hidden><svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M12 11v3a8 8 0 0 1-1.500 5M8 13v-2a4 4 0 0 1 8 0v2a13 13 0 0 1-1.500 7M4.500 14v-3a7.5 7.5 0 0 1 15 0v3.500"/></svg>Usar biometria</button><label class="campo">PIN<input id="c-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></label><p class="erro" id="c-erro" role="alert"></p><button class="bt p" id="c-abrir">Abrir</button><button type="button" class="bt lk" id="c-esqueci">Esqueci o PIN</button></form>
     <div id="c-perdi" hidden><h2>Esqueceu o PIN?</h2><p class="nota">Sem o PIN os projetos não podem ser recuperados. Você pode apagar tudo e importar um backup que tenha exportado.</p><button class="bt" id="c-voltar">Voltar</button><button class="bt r" id="c-apagar">Apagar todos os projetos</button></div>
   </div>
 </div>
