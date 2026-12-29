@@ -294,6 +294,8 @@ body.limpo :is(#quedas,#b-novo,#abas,#rail,#leitura,#painel,#via){display:none}
     <button type="button" id="hm-yaml" style="background:transparent;border:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;opacity:.55;">YAML</button>
     <span style="opacity:.4;">|</span>
     <button type="button" id="hm-off" style="background:transparent;border:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;opacity:.75;">Desligar</button>
+    <span style="opacity:.4;">|</span>
+    <button type="button" id="hm-copy" style="background:transparent;border:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;opacity:.9;">Copiar</button>
   </div>
   <pre id="hm-code" style="flex:1;margin:0;overflow:auto;pointer-events:auto;background:transparent;border:none;padding:0;white-space:pre-wrap;word-break:break-word;scrollbar-width:none;"></pre>
 </aside>
@@ -348,7 +350,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.7', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.7.8', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -781,7 +783,7 @@ function projetoInicial() {
 }
 const ui = Object.assign({
   tema: 'escuro', girar: !matchMedia('(prefers-reduced-motion:reduce)').matches,
-  fundo: false, nucleo: true, codigo: true, fluxo: true, trava: '5', editando: true
+  fundo: false, nucleo: true, codigo: true, fluxo: true, trava: '5', editando: true, manifesto: true
 }, ler(KEYS.ui));
 const salvarUi = () => gravar(KEYS.ui, ui);
 function salvar(mudou = true) {
@@ -2171,7 +2173,7 @@ const VISTAS = {
         ${nota('Os serviços, DNS, hosts e bancos de exemplo saem, e o projeto fica vazio para você começar. Seus outros projetos não mudam.')}<button class="bt r" data-a="limparDemo">Limpar demonstração</button>` : nota('Não há demonstração para limpar.'), volta],
       inst: () => ['Instalar o app', pwa, instalado() ? nota('O app já está instalado e funciona sem internet.') : EH_PWA ? `${nota('Fica na tela inicial, abre em tela cheia e funciona sem internet.')}${convite ? '<button class="bt p" data-a="instalar">Instalar app</button>' : `<p>${/iPhone|iPad/.test(navigator.userAgent) ? 'No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.' : 'Abra o menu do navegador e toque em Instalar app ou Adicionar à tela inicial.'}</p>`}` : `<p>Este é o arquivo avulso, que não pode ser instalado.</p>${nota('Para instalar, abra https://celsoalmeidalf.github.io/ArqTI/ ou coloque a pasta do app no seu servidor, por HTTPS ou localhost.')}`, volta],
       apar: () => ['Aparência', 'Tema e efeitos', `<section><h3>Tema</h3>${seg([['escuro', 'Escuro'], ['claro', 'Claro']], ui.tema, 'tema')}</section>
-        <section><h3>Cena</h3><div>${chave('girar', 'Rotação automática', ui.girar)}${chave('fundo', 'Ocultar o fundo', ui.fundo)}${chave('nucleo', 'Núcleo', ui.nucleo)}${chave('fluxo', 'Fluxo de dados', ui.fluxo)}${chave('codigo', 'Chuva de código', ui.codigo)}</div><p class="nota">O fluxo mostra mais bolinhas onde passam mais usuários. Perto do limite do servidor, ele fica lento e muda de cor.</p></section>
+        <section><h3>Cena</h3><div>${chave('girar', 'Rotação automática', ui.girar)}${chave('fundo', 'Ocultar o fundo', ui.fundo)}${chave('nucleo', 'Núcleo', ui.nucleo)}${chave('fluxo', 'Fluxo de dados', ui.fluxo)}${chave('codigo', 'Chuva de código', ui.codigo)}${chave('manifesto', 'HUD Manifesto (JSON/YAML)', ui.manifesto)}</div><p class="nota">O fluxo mostra mais bolinhas onde passam mais usuários. Perto do limite do servidor, ele fica lento e muda de cor.</p></section>
         <button class="bt" data-a="apresentar">Apresentar sem menus</button>${movel() ? '' : `<section><h3>Atalhos do teclado</h3>${nota('1 a 4 trocam o modo, setas giram ou andam na grade, N cria, Ctrl+K busca, Ctrl+Z desfaz, P apresenta, Esc fecha ou volta.')}</section>`}`, volta],
       dados: () => ['Backup', `${lerIndice().lista.length} no aparelho`, `${nota('Os projetos ficam só neste navegador. Exporte para guardar ou levar a outro aparelho.')}<button class="bt p" data-a="backup">Exportar todos</button><button class="bt" data-a="importar">Importar</button><p class="erro" id="p-erro" role="alert"></p>`, volta],
       sobre: () => ['Sobre o app', APP.nome, `<div class="sobre">${LOGO_SVG}<div><b>${APP.nome}</b><span>Versão ${APP.versao} · ${APP.data}</span></div></div><p>${APP.descricao}</p>
@@ -3624,10 +3626,10 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
   const bJson = document.getElementById('hm-json');
   const bYaml = document.getElementById('hm-yaml');
   const bOff = document.getElementById('hm-off');
+  const bCopy = document.getElementById('hm-copy');
   const bOn = document.getElementById('hm-on');
   if (!hud || !code) return;
   let fmt = 'yaml';
-  let ativo = localStorage.getItem('arqti.hudManifesto') !== 'off';
   const toYaml = (obj, ind = 0) => {
     const sp = '  '.repeat(ind);
     if (obj === null || obj === undefined) return 'null';
@@ -3654,6 +3656,7 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
     return item;
   };
   const atualizarHud = () => {
+    const ativo = ui.manifesto !== false;
     const desk = window.innerWidth >= 1024 && !est.limpo && !travado && est.modo !== 'bd';
     hud.style.display = desk && ativo ? 'flex' : 'none';
     bOn.style.display = desk && !ativo ? 'block' : 'none';
@@ -3713,8 +3716,9 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
   };
   bJson.addEventListener('click', () => { fmt = 'json'; atualizarHud(); });
   bYaml.addEventListener('click', () => { fmt = 'yaml'; atualizarHud(); });
-  bOff.addEventListener('click', () => { ativo = false; localStorage.setItem('arqti.hudManifesto', 'off'); atualizarHud(); });
-  bOn.addEventListener('click', () => { ativo = true; localStorage.setItem('arqti.hudManifesto', 'on'); atualizarHud(); });
+  bOff.addEventListener('click', () => { ui.manifesto = false; salvarUi(); atualizarHud(); });
+  bOn.addEventListener('click', () => { ui.manifesto = true; salvarUi(); atualizarHud(); });
+  bCopy?.addEventListener('click', () => { navigator.clipboard?.writeText(code.textContent || '').then(() => toast(`${fmt.toUpperCase()} copiado!`)).catch(() => toast('Não foi possível copiar.')); });
   addEventListener('resize', atualizarHud);
   setInterval(atualizarHud, 1200);
   atualizarHud();
