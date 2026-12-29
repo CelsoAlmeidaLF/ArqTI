@@ -348,7 +348,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.2', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.7.3', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -726,7 +726,7 @@ function sanear(bruto) {
           sub: antigo && (/^(Anel (Superior|Inferior)|Host|Personalizado)$/.test(n.sub) || ipv4(n.sub)) ? '' : txt(n.sub)
         };
       }
-      return { id: txt(n.id, 60), label: txt(n.label) || 'Sem nome', sub, layer, ...reg, ...(m === 'arch' && { portas: lerPortas(n.portas).filter(portaValida).slice(0, 20).join(', '), hosts: Array.isArray(n.hosts) ? [...new Set(n.hosts.map(String))] : [], carga: sanearCarga(n.carga) }), icon: ICONS[n.icon] ? n.icon : 'server', ...(n.targetArch && { targetArch: txt(n.targetArch, 60) }) };
+      return { id: txt(n.id, 60), label: txt(n.label) || 'Sem nome', sub, layer, ...reg, ...(m === 'arch' && { tech: txt(n.tech, 80), portas: lerPortas(n.portas).filter(portaValida).slice(0, 20).join(', '), hosts: Array.isArray(n.hosts) ? [...new Set(n.hosts.map(String))] : [], carga: sanearCarga(n.carga) }), icon: ICONS[n.icon] ? n.icon : 'server', ...(n.targetArch && { targetArch: txt(n.targetArch, 60) }) };
     });
     // DNS e LAN sempre precisam do nó central (IP do servidor / gateway).
     if (!temCentro) {
@@ -2129,6 +2129,7 @@ const VISTAS = {
       const outros = dados.nodes[est.modo].filter(x => x.id !== n.id).map(x => [x.id, x.label]);
       h += `<section><label class="campo">Rótulo<input id="n-label" data-n="label" maxlength="120" value="${esc(n.label)}"></label>
         <label class="campo">Informação<input id="n-sub" data-n="sub" maxlength="120" value="${esc(n.sub)}"></label>
+        <label class="campo">Tipo de tecnologia (opcional)<input id="n-tech" data-n="tech" maxlength="80" autocomplete="off" placeholder="Ex.: Node.js, Spring Boot, Angular, PostgreSQL" value="${esc(n.tech || '')}"></label>
         <label class="campo">Portas (opcional)<input id="n-portas" data-n="portas" inputmode="decimal" maxlength="120" autocomplete="off" placeholder="Ex.: 8081 ou 80, 443" value="${esc(n.portas)}"></label>
         <label class="campo">Ícone<select id="n-icon" data-n="icon">${opcoes(Object.entries(NOMES_ICONE), n.icon)}</select></label>
         ${!nucleo && CFG[est.modo].camadas.length > 1 ? `<div class="campo">Camada${seg(CFG[est.modo].camadas, n.layer, 'camada')}</div>` : ''}</section>
@@ -3638,6 +3639,7 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
   const mapearNo = n => {
     const item = { nome: n.label || n.nome || n.id };
     if (n.desc || n.sub) item.descricao = n.desc || n.sub;
+    if (n.tech) item.tecnologia = n.tech;
     if (n.portas) item.portas = n.portas;
     const dns = n.dns || n.dns1;
     if (dns) item.dns = dns;
