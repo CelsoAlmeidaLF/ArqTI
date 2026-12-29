@@ -12,31 +12,52 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages-hom"
+  group: "pages"
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout prod (main)
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: prod-src
+
+      - name: Checkout hom
+        uses: actions/checkout@v4
+        with:
+          ref: hom
+          path: hom-src
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Install dependencies
-        run: npm install --legacy-peer-deps
+      - name: Build Angular (Homologação -> /ArqTI/hom/)
+        working-directory: hom-src
+        run: |
+          npm install --legacy-peer-deps
+          npx ng build --configuration production --base-href /ArqTI/hom/
 
-      - name: Build Angular (Homologação)
-        run: npx ng build --configuration production --base-href /ArqTI/
+      - name: Montar artefato combinado (Prod na raiz + Hom em /hom/)
+        run: |
+          mkdir -p site/hom
+          if [ -f prod-src/angular.json ]; then
+            cd prod-src && npm install --legacy-peer-deps && npx ng build --configuration production --base-href /ArqTI/ && cd ..
+            cp -r prod-src/dist/stk-wb-app-arqti/browser/* site/
+          else
+            cp -r prod-src/* site/ || true
+          fi
+          cp -r hom-src/dist/stk-wb-app-arqti/browser/* site/hom/
+          rm -rf site/hom/.git
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist/stk-wb-app-arqti/browser
+          path: site
 
   deploy:
     environment:
