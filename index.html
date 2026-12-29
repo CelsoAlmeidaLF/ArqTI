@@ -286,6 +286,15 @@ body.limpo :is(#quedas,#b-novo,#abas,#rail,#leitura,#painel,#via){display:none}
 </header>
 
 <nav id="abas" class="hud" role="tablist" aria-label="Modo de visualização"></nav>
+<aside id="hud-manifesto" aria-label="Manifesto JSON/YAML" style="display:none;position:fixed;top:92px;right:28px;bottom:76px;width:min(28vw,340px);pointer-events:none;flex-direction:column;gap:6px;background:transparent;border:none;font-family:'Roboto Mono Variable','IBM Plex Mono',monospace;font-size:11px;line-height:1.45;color:var(--live,#6FCF97);text-shadow:0 0 10px rgba(111,207,151,.28);opacity:.82;z-index:8;">
+  <div style="display:flex;gap:6px;align-items:center;pointer-events:auto;">
+    <span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;opacity:.7;">Manifesto</span>
+    <button type="button" id="hm-json" style="background:transparent;border:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;opacity:.95;">JSON</button>
+    <span style="opacity:.4;">|</span>
+    <button type="button" id="hm-yaml" style="background:transparent;border:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;opacity:.55;">YAML</button>
+  </div>
+  <pre id="hm-code" style="flex:1;margin:0;overflow:auto;pointer-events:auto;background:transparent;border:none;padding:0;white-space:pre-wrap;word-break:break-word;scrollbar-width:none;"></pre>
+</aside>
 <button id="via" class="hud" hidden></button>
 <div id="quedas" class="hud" hidden><button id="q-ver"></button><button id="q-fim" aria-label="Encerrar simulação"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div id="rail" class="hud" role="toolbar" aria-label="Ferramentas"></div>
@@ -336,7 +345,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.6.0', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.7.0', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -3603,6 +3612,45 @@ if (primeiroUso) { marcarDemo(true); if (!ui.visto) abrirPainel('inicio'); }
 requestAnimationFrame(animar);
 // refaz os textos em canvas quando as fontes terminam de carregar
 document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', '500 20px "Roboto Mono Variable"'].map(f => document.fonts.load(f)))).then(construirTudo).catch(() => {});
+
+// HUD Ghost in the Shell flutuante à direita (apenas desktop >= 1024px)
+(() => {
+  const hud = document.getElementById('hud-manifesto');
+  const code = document.getElementById('hm-code');
+  const bJson = document.getElementById('hm-json');
+  const bYaml = document.getElementById('hm-yaml');
+  if (!hud || !code) return;
+  let fmt = 'yaml';
+  const toYaml = (obj, ind = 0) => {
+    const sp = '  '.repeat(ind);
+    if (obj === null || obj === undefined) return 'null';
+    if (typeof obj !== 'object') return typeof obj === 'string' ? JSON.stringify(obj) : String(obj);
+    if (Array.isArray(obj)) return obj.length ? obj.map(v => `${sp}- ${typeof v === 'object' && v !== null ? '\n' + toYaml(v, ind + 1) : toYaml(v, 0)}`).join('\n') : '[]';
+    const ks = Object.keys(obj);
+    return ks.length ? ks.map(k => { const v = obj[k]; return typeof v === 'object' && v !== null ? `${sp}${k}:\n${toYaml(v, ind + 1)}` : `${sp}${k}: ${toYaml(v, 0)}`; }).join('\n') : '{}';
+  };
+  const atualizarHud = () => {
+    const desk = window.innerWidth >= 1024 && !est.limpo && !travado;
+    hud.style.display = desk ? 'flex' : 'none';
+    if (desk) {
+      const p = { projeto: dados.meta?.brand, redes: dados.redes.map(r => ({ nome: r.nome, cidr: r.cidr, tipo: r.tipo || 'lan' })), nos: (dados.nodes[est.modo] || []).map(n => ({ id: n.id, nome: n.label || n.nome, camada: n.layer || undefined })) };
+      code.textContent = fmt === 'yaml' ? toYaml(p) : JSON.stringify(p, null, 2);
+      bJson.style.opacity = fmt === 'json' ? '1' : '.45';
+      bYaml.style.opacity = fmt === 'yaml' ? '1' : '.45';
+      if (typeof camera !== 'undefined' && renderer?.domElement) {
+        const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+        if (w > 0 && h > 0) camera.setViewOffset(w, h, Math.round(w * 0.08), 0, w, h);
+      }
+    } else if (typeof camera !== 'undefined') {
+      camera.clearViewOffset?.();
+    }
+  };
+  bJson.addEventListener('click', () => { fmt = 'json'; atualizarHud(); });
+  bYaml.addEventListener('click', () => { fmt = 'yaml'; atualizarHud(); });
+  addEventListener('resize', atualizarHud);
+  setInterval(atualizarHud, 1200);
+  atualizarHud();
+})();
 
 </script>
 </body>
