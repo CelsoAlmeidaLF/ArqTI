@@ -84,6 +84,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .no.caiu,.no.afetado{--c:var(--danger)}
 .no.caiu .q{animation:pisca 1s steps(2) infinite}
 @keyframes pisca{50%{opacity:.35}}
+.no .choque{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border:2px solid var(--danger);border-radius:50%;pointer-events:none;animation:choque .7s ease-out both}
+@keyframes choque{from{transform:scale(.6);opacity:1}to{transform:scale(2.8);opacity:0}}
 .camada{position:absolute;left:0;top:0;font:500 13px/1 var(--mono);color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:8px}
 .camada::after{content:"";width:22px;height:1px;background:var(--line-forte)}
 .proto{z-index:920;position:absolute;left:0;top:0;padding:2px 7px;font:500 12px/1.4 var(--mono);background:var(--placa);color:var(--amber);border:1px solid color-mix(in srgb,var(--amber) 50%,transparent);white-space:nowrap}
@@ -328,7 +330,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.4.0', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.5.0', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -813,15 +815,17 @@ const entradas = id => dados.links[est.modo].filter(l => l.to === id);
 /** Propaga quedas por todos os modos: host derruba quem está ligado nele e os serviços que só rodam nele;
     serviço derruba quem depende dele e os DNS que levam a ele. Devolve os nós fora do ar por modo. */
 function propagar(origens) {
-  const f = { arch: new Set(), dns: new Set(), lan: new Set(), bd: new Set() };
-  for (const k of origens) { const [m, id] = k.split('|'); f[m]?.add(id); }
-  for (let mudou = true; mudou;) {
-    mudou = false;
-    const cai = (m, id) => { if (!f[m].has(id)) { f[m].add(id); mudou = true; } };
+  const f = { arch: new Set(), dns: new Set(), lan: new Set(), bd: new Set() }, etapa = new Map();
+  Object.defineProperty(f, 'etapa', { value: etapa });         // em que passo da falha cada item para; a cena usa para a onda
+  for (const k of origens) { const [m, id] = k.split('|'); f[m]?.add(id); etapa.set(k, 0); }
+  for (let passo = 1, mudou = true; mudou; passo++) {
+    mudou = false; const novos = [];
+    const cai = (m, id) => { if (!f[m].has(id)) novos.push([m, id]); };
     for (const m of MODOS) for (const l of dados.links[m]) if (f[m].has(l.to)) cai(m, l.from);
     for (const x of dados.nodes.arch) if (x.hosts.length && x.hosts.every(id => f.lan.has(id))) cai('arch', x.id);
     for (const b of dados.bancos) { const [m, id] = b.onde.split('|'); if (b.onde && f[m].has(id)) for (const t of tabelasDe(b.id)) cai('bd', t.id); }
     for (const d of registros()) if (d.targetArch && f.arch.has(d.targetArch)) cai('dns', d.id);
+    for (const [m, id] of novos) if (!f[m].has(id)) { f[m].add(id); etapa.set(`${m}|${id}`, passo); mudou = true; }
   }
   return f;
 }
@@ -1195,7 +1199,7 @@ function curva(a, b, raioNucleo, reta) {
   return new THREE.QuadraticBezierCurve3(a, new THREE.Vector3(h.x, m.y, h.z), b);
 }
 
-const PACOTES = 3;
+const PACOTES = 10;        // máximo por ligação; quantas aparecem depende dos usuários
 function construir(m) {
   const g = grupos[m]; descartar(g);
   const w = mundo[m] = { pos: posicoes(m), lig: [], nos: {}, tags: [] };
@@ -1249,7 +1253,7 @@ function construir(m) {
     seta.position.copy(cv.getPointAt(fim)); seta.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), cv.getTangentAt(fim)); seta.renderOrder = 1;
     if (l.contem) seta.scale.setScalar(.7);
     g.add(tubo, seta);
-    w.lig.push({ l, cv, mt, base, tubo, seta, vel: 1.5 / comp, fase: Math.random(), meio: new THREE.Vector3() });
+    w.lig.push({ l, cv, mt, base, tubo, seta, vel: 1.5 / comp, fase: Math.random(), qtd: 3, aperto: 0, meio: new THREE.Vector3() });
   }
   const n = w.lig.length * PACOTES, geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
@@ -1291,9 +1295,53 @@ function montarRotulos() {
   }
   marcar();
 }
+/* ---------- queda em onda ---------- */
+const PASSO_ONDA = .55;                          // segundos que a falha leva de um item ao próximo
+const onda = { em: new Map(), sig: '', prox: Infinity };
+const semMovimento = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+/** Marca quando a falha chega a cada item. Só anima o que caiu agora; em relatório ou com menos movimento, tudo aparece de uma vez. */
+function agendarOnda(f) {
+  if (est.tela) return;
+  const sig = est.quedas.join(), anima = sig !== onda.sig && !semMovimento(); onda.sig = sig;
+  for (const k of [...onda.em.keys()]) if (!f.etapa.has(k)) onda.em.delete(k);
+  for (const [k, e] of f.etapa) if (!onda.em.has(k)) onda.em.set(k, tempo + (anima ? e * PASSO_ONDA : 0));
+  onda.prox = Math.min(Infinity, ...[...onda.em.values()].filter(t => t > tempo));
+}
+/** O que já parou até este instante da onda. */
+function atingidos(f) {
+  if (est.tela) return f;
+  const r = {}; for (const m of MODOS) r[m] = new Set([...f[m]].filter(id => onda.em.get(`${m}|${id}`) <= tempo));
+  return r;
+}
+
+/* ---------- tráfego como fluido ---------- */
+/** Usuários que passam por cada ligação, a partir do consumo dos serviços. Vazio quando nenhum serviço informa usuários. */
+function trafego(m, f) {
+  const t = new Map(), soma = (l, u) => t.set(l.id, (t.get(l.id) || 0) + u), L = dados.links[m];
+  /** Segue as dependências: cada uma recebe todos os usuários de quem a chama. */
+  const desce = (id, u, visto = new Set([id])) => { for (const l of L) if (l.from === id && !f[m].has(l.to)) { soma(l, u); if (!visto.has(l.to)) { visto.add(l.to); desce(l.to, u, visto); } } };
+  /** Volta até quem acessa: os usuários se dividem entre as entradas. */
+  const sobe = (id, u, visto = new Set([id])) => { const en = L.filter(l => l.to === id && !f[m].has(l.from) && !visto.has(l.from)); for (const l of en) { soma(l, u / en.length); visto.add(l.from); } for (const l of en) sobe(l.from, u / en.length, visto); };
+  if (m === 'bd') return t;
+  for (const x of dados.nodes.arch) {
+    const u = x.carga.tipo === 'usuarios' ? x.carga.usuarios : 0; if (!u || f.arch.has(x.id)) continue;
+    if (m === 'arch') { desce(x.id, u); sobe(x.id, u); }
+    else if (m === 'dns') { const ds = dnsDoServico(x.id).filter(d => d.tipo !== 'TXT' && !f.dns.has(d.id)); for (const d of ds) desce(d.id, u / ds.length); }
+    else { const hs = x.hosts.filter(id => !f.lan.has(id)); for (const id of hs) desce(id, u / hs.length); }
+  }
+  return t;
+}
+/** Aperto na ligação: 0 livre, 1 perto do limite, 2 gargalo. Vem do servidor que atende o destino. */
+function aperto(m, l, f) {
+  const hs = m === 'arch' ? hostsDoServico(no(l.to, 'arch')) : m === 'lan' ? [no(l.from, 'lan')] : m === 'dns' ? hostsDoServico(no(no(l.from, 'dns')?.targetArch, 'arch')) : [];
+  const max = Math.max(0, ...hs.map(h => cargaHost(h, f)?.max || 0));
+  return max > CAP_CRITICO ? 2 : max > CAP_FOLGA ? 1 : 0;
+}
+const bolinhas = u => Math.max(2, Math.min(PACOTES, Math.round(2 + 2.6 * Math.log10(Math.max(1, u)))));
+
 /** Atualiza destaque de seleção, simulação de queda e protocolos. */
 function marcar() {
-  const w = mundo[est.modo], s = marcado(), q = est.quedas.length > 0, af = propagar(est.quedas)[est.modo], origem = id => est.quedas.includes(chaveDe(id));
+  const w = mundo[est.modo], s = marcado(), q = est.quedas.length > 0, total = propagar(est.quedas), f = (agendarOnda(total), atingidos(total)), af = f[est.modo], origem = id => est.quedas.includes(chaveDe(id));
   if (est.modo === 'bd') for (const id of [...af]) af.add(idBanco(no(id).banco));      // o banco acompanha as tabelas dele
   const viz = new Set([s]), longe = new Set(), ligs = ligCena(est.modo);
   if (s) for (const l of ligs) {
@@ -1305,12 +1353,13 @@ function marcar() {
   document.querySelectorAll('.proto').forEach(e => e.remove());
   for (const id in w.nos) {
     const o = w.nos[id], c = o.el.classList;
+    if (af.has(id) && tempo - onda.em.get(chaveDe(id)) < .1 && !o.choque && !semMovimento()) { o.choque = true; const i = document.createElement('i'); i.className = 'choque'; i.onanimationend = () => i.remove(); o.el.append(i); }
+    if (!af.has(id)) o.choque = false;
     c.toggle('sel', id === s); c.toggle('caiu', origem(id)); c.toggle('afetado', af.has(id));
     o.el.setAttribute('aria-pressed', id === s);
     o.apagado = q ? !af.has(id) && id !== s : s && !viz.has(id);
   }
   if (est.modo === 'lan') {
-    const f = propagar(est.quedas);
     for (const id in w.nos) {
       const o = w.nos[id], cg = cargaHost(o.n, f), peq = o.t.querySelector('small');
       for (const c of ['folgado', 'atencao', 'critico']) o.el.classList.toggle(c, cg?.estado[0] === c);
@@ -1321,14 +1370,16 @@ function marcar() {
     }
   }
   const muitas = s && ligs.filter(l => l.label && toca(l)).length > 7;
+  const traf = trafego(est.modo, f);
   for (const L of w.lig) {
+    L.usuarios = traf.get(L.l.id) || 0; L.aperto = L.usuarios ? aperto(est.modo, L.l, f) : 0; L.qtd = L.usuarios ? bolinhas(L.usuarios) : traf.size ? 1 : 3;
     const { from, to, label } = L.l, lig = s && toca(L.l);
     const ruim = L.l.pares ? L.l.pares.some(p => af.has(p.from) && af.has(p.to)) : af.has(from) && af.has(to);
-    L.mt.color.set(ruim ? cor.danger : lig ? cor.amber : L.base);
+    L.mt.color.set(ruim ? cor.danger : lig ? cor.amber : L.aperto ? [cor.amber, cor.danger][L.aperto - 1] : L.base);
     L.mt.opacity = ruim || lig ? .95 : s || q ? .12 : (cor.claro ? .6 : .5) * (L.l.contem ? .75 : 1);
     L.parada = ruim; L.fraca = (s || q) && !lig;
     L.chip = null;
-    if (lig && !muitas && label && !(movel() && est.painel)) { L.cv.getPoint(from === s ? .62 : .38, L.meio); L.chip = document.createElement('div'); L.chip.className = 'proto'; L.chip.textContent = label; $('rotulos').append(L.chip); }
+    if (lig && !muitas && label && !(movel() && est.painel)) { L.cv.getPoint(from === s ? .62 : .38, L.meio); L.chip = document.createElement('div'); L.chip.className = 'proto'; L.chip.textContent = label + (L.usuarios ? ` · ${num(Math.max(1, L.usuarios))} ${Math.round(L.usuarios) > 1 ? 'usuários' : 'usuário'}` : ''); $('rotulos').append(L.chip); }
   }
 }
 
@@ -1352,6 +1403,10 @@ function medir() {
 const raioTela = () => 2 * escala(est.modo) / (cam.dist * Math.tan(FOV * Math.PI / 360)) * H / 2;
 const V = new THREE.Vector3(), D = new THREE.Vector3(), tmpC = new THREE.Color();
 let ultimo = 0, quadro = 0, arrastando = false;
+/* Giro com inércia: ao soltar, a cena segue na velocidade do dedo e o atrito a para. */
+const ATRITO = 2.4, GIRO_MAX = 5, giro = { t: 0, p: 0, em: 0 };
+const pararGiro = () => { giro.t = giro.p = 0; };
+const limitarPhi = p => Math.max(.28, Math.min(Math.PI - .28, p));
 
 function animar(ms) {
   requestAnimationFrame(animar);
@@ -1362,6 +1417,12 @@ function passo(dt, direto = false) {
   tempo += dt; quadro++;
   const m = est.modo, w = mundo[m], esfera = ESFERAS.includes(m), sel = marcado(), g = grupos[m], parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+  if (onda.prox <= tempo && !est.tela) marcar();
+  if (!arrastando && !direto && (giro.t || giro.p)) {
+    alvo.theta += giro.t * dt; alvo.phi = limitarPhi(alvo.phi + giro.p * dt);
+    const freio = Math.exp(-ATRITO * dt); giro.t *= freio; giro.p *= freio;
+    if (Math.hypot(giro.t, giro.p) < .03) pararGiro();
+  }
   if (ui.girar && !arrastando && !sel && !est.quedas.length) alvo.theta += dt * .1;
   const k = parado || direto ? 1 : 1 - Math.exp(-dt * 6.5);
   cam.theta += (alvo.theta - cam.theta) * k; cam.phi += (alvo.phi - cam.phi) * k; cam.zoom += (alvo.zoom - cam.zoom) * k;
@@ -1442,13 +1503,21 @@ function passo(dt, direto = false) {
   w.lig.forEach((L, i) => {
     const vis = !(oculto[L.l.from] || oculto[L.l.to]);
     L.tubo.visible = L.seta.visible = vis;
+    if (!parado) L.fase = (L.fase + dt * L.vel * [1, .7, .4][L.aperto]) % 1;
     for (let j = 0; j < PACOTES; j++) {
       const q = i * PACOTES + j;
-      if (!vis || L.parada) { pa.setXYZ(q, 0, -999, 0); continue; }
-      L.cv.getPoint((L.fase + j / PACOTES + (parado ? 0 : tempo * L.vel)) % 1, V);
+      if (!vis || L.parada || j >= L.qtd) { pa.setXYZ(q, 0, -999, 0); continue; }
+      const u = (L.fase + j / L.qtd) % 1;
+      L.cv.getPoint(L.aperto ? 1 - (1 - u) ** (1 + L.aperto * .6) : u, V);      // no gargalo, o fluxo se acumula perto do destino
       pa.setXYZ(q, V.x, V.y, V.z);
-      tmpC.copy(L.mt.color); if (!cor.claro) tmpC.lerp(new THREE.Color('#fff'), .35); if (L.fraca && !cor.claro) tmpC.multiplyScalar(.2);
+      if (L.aperto) tmpC.set(L.aperto > 1 ? cor.danger : cor.amber); else { tmpC.copy(L.mt.color); if (!cor.claro) tmpC.lerp(new THREE.Color('#fff'), .35); } if (L.fraca && !cor.claro) tmpC.multiplyScalar(.2);
       ca.setXYZ(q, tmpC.r, tmpC.g, tmpC.b);
+    }
+    // a falha viaja pela ligação, de quem caiu até quem depende dele
+    const falta = !est.tela && vis && onda.prox < Infinity && onda.em.get(`${m}|${L.l.to}`) <= tempo ? onda.em.get(`${m}|${L.l.from}`) - tempo : 0;
+    if (falta > 0 && falta <= PASSO_ONDA) {
+      const t = falta / PASSO_ONDA; tmpC.set(cor.danger);
+      for (let j = 0; j < PACOTES; j++) { L.cv.getPoint(Math.min(1, t + j * .035), V); pa.setXYZ(i * PACOTES + j, V.x, V.y, V.z); ca.setXYZ(i * PACOTES + j, tmpC.r, tmpC.g, tmpC.b); }
     }
     if (L.chip) {
       V.copy(L.meio); V.y *= g.scale.y; V.project(camera);
@@ -1456,7 +1525,7 @@ function passo(dt, direto = false) {
       L.chip.style.visibility = vis ? '' : 'hidden';
     }
   });
-  pa.needsUpdate = ca.needsUpdate = true; w.pac.visible = ui.fluxo;
+  pa.needsUpdate = ca.needsUpdate = true; w.pac.visible = ui.fluxo || onda.prox < Infinity;
   renderer.render(scene, camera);
 }
 
@@ -1478,7 +1547,8 @@ function selecionar(id) {
   est.sel = id && no(id) ? id : null;
   if (marcado() && !mundo[est.modo].pos[id] && est.modo === 'bd') verTodos();
   const p = mundo[est.modo].pos[marcado()];
-  if (p && p.lengthSq() > .01) {               // gira a câmera até o nó, pelo caminho mais curto
+  if (p && p.lengthSq() > .01) {
+    pararGiro();                               // gira a câmera até o nó, pelo caminho mais curto
     const a = Math.atan2(p.x, p.z) - .38;
     alvo.theta = cam.theta + Math.atan2(Math.sin(a - cam.theta), Math.cos(a - cam.theta));
     alvo.phi = ESFERAS.includes(est.modo) ? Math.max(.7, Math.min(2.1, Math.acos(p.y / p.length()) * .5 + .62)) : 1.2;
@@ -1530,7 +1600,7 @@ function alternar(p) {
   abrirPainel(p);
 }
 const zoom = f => { alvo.zoom = Math.max(.55, Math.min(2.4, alvo.zoom * f)); };
-function recentrar() { Object.assign(alvo, { theta: cam.theta + Math.atan2(Math.sin(.55 - cam.theta), Math.cos(.55 - cam.theta)), phi: 1.2, zoom: 1 }); }
+function recentrar() { pararGiro(); Object.assign(alvo, { theta: cam.theta + Math.atan2(Math.sin(.55 - cam.theta), Math.cos(.55 - cam.theta)), phi: 1.2, zoom: 1 }); }
 
 $('abas').innerHTML = MODOS.map(m => `<button role="tab" data-modo="${m}">${svg(CFG[m].icone)}${CFG[m].nome}</button>`).join('');
 $('rail').innerHTML = FERR.map((f, i) => f ? `<button data-f="${i}" id="f-${f[0]}" aria-label="${f[1]}" class="${f[3] ? 'so-web' : ''}">${svg(f[0])}</button>` : '<hr>').join('');
@@ -1813,7 +1883,7 @@ const VISTAS = {
         ${nota('Os serviços, DNS, hosts e bancos de exemplo saem, e o projeto fica vazio para você começar. Seus outros projetos não mudam.')}<button class="bt r" data-a="limparDemo">Limpar demonstração</button>` : nota('Não há demonstração para limpar.'), volta],
       inst: () => ['Instalar o app', pwa, instalado() ? nota('O app já está instalado e funciona sem internet.') : EH_PWA ? `${nota('Fica na tela inicial, abre em tela cheia e funciona sem internet.')}${convite ? '<button class="bt p" data-a="instalar">Instalar app</button>' : `<p>${/iPhone|iPad/.test(navigator.userAgent) ? 'No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.' : 'Abra o menu do navegador e toque em Instalar app ou Adicionar à tela inicial.'}</p>`}` : `<p>Este é o arquivo avulso, que não pode ser instalado.</p>${nota('Para instalar, abra https://celsoalmeidalf.github.io/ArqTI/ ou coloque a pasta do app no seu servidor, por HTTPS ou localhost.')}`, volta],
       apar: () => ['Aparência', 'Tema e efeitos', `<section><h3>Tema</h3>${seg([['escuro', 'Escuro'], ['claro', 'Claro']], ui.tema, 'tema')}</section>
-        <section><h3>Cena</h3><div>${chave('girar', 'Rotação automática', ui.girar)}${chave('fundo', 'Ocultar o fundo', ui.fundo)}${chave('nucleo', 'Núcleo', ui.nucleo)}${chave('fluxo', 'Fluxo de dados', ui.fluxo)}${chave('codigo', 'Chuva de código', ui.codigo)}</div></section>
+        <section><h3>Cena</h3><div>${chave('girar', 'Rotação automática', ui.girar)}${chave('fundo', 'Ocultar o fundo', ui.fundo)}${chave('nucleo', 'Núcleo', ui.nucleo)}${chave('fluxo', 'Fluxo de dados', ui.fluxo)}${chave('codigo', 'Chuva de código', ui.codigo)}</div><p class="nota">O fluxo mostra mais bolinhas onde passam mais usuários. Perto do limite do servidor, ele fica lento e muda de cor.</p></section>
         <button class="bt" data-a="apresentar">Apresentar sem menus</button>${movel() ? '' : `<section><h3>Atalhos do teclado</h3>${nota('1 a 4 trocam o modo, setas giram, N cria, Ctrl+K busca, Ctrl+Z desfaz, P apresenta, Esc fecha.')}</section>`}`, volta],
       dados: () => ['Backup', `${lerIndice().lista.length} no aparelho`, `${nota('Os projetos ficam só neste navegador. Exporte para guardar ou levar a outro aparelho.')}<button class="bt p" data-a="backup">Exportar todos</button><button class="bt" data-a="importar">Importar</button><p class="erro" id="p-erro" role="alert"></p>`, volta],
       sobre: () => ['Sobre o app', APP.nome, `<div class="sobre">${LOGO_SVG}<div><b>${APP.nome}</b><span>Versão ${APP.versao} · ${APP.data}</span></div></div><p>${APP.descricao}</p>
@@ -3048,6 +3118,7 @@ const palco = $('palco'), dedos = new Map();
 let andou = 0, pinca = 0;
 palco.addEventListener('pointerdown', e => {
   if (!dedos.size) andou = 0;
+  pararGiro();
   dedos.set(e.pointerId, [e.clientX, e.clientY]); arrastando = true; palco.classList.add('arrasta');
   if (dedos.size === 2) { const [a, b] = [...dedos.values()]; pinca = Math.hypot(a[0] - b[0], a[1] - b[1]); andou = 99; }
 });
@@ -3056,10 +3127,14 @@ addEventListener('pointermove', e => {
   const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; andou += Math.abs(dx) + Math.abs(dy);
   if (dedos.size === 2) {
     const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (pinca) zoom(d / pinca); pinca = d;
-  } else if (andou > 6) { alvo.theta -= dx * .007; alvo.phi = Math.max(.28, Math.min(Math.PI - .28, alvo.phi - dy * .007)); }
+    if (pinca) zoom(d / pinca); pinca = d; pararGiro();
+  } else if (andou > 6) {
+    alvo.theta -= dx * .007; alvo.phi = limitarPhi(alvo.phi - dy * .007);
+    const s = Math.max((e.timeStamp - giro.em) / 1000, .004), v = d => Math.max(-GIRO_MAX, Math.min(GIRO_MAX, -d * .007 / s)), novo = s > .1;
+    giro.t = novo ? 0 : giro.t * .6 + v(dx) * .4; giro.p = novo ? 0 : giro.p * .6 + v(dy) * .4; giro.em = e.timeStamp;
+  }
 });
-const soltar = e => { dedos.delete(e.pointerId); pinca = 0; if (!dedos.size) { arrastando = false; palco.classList.remove('arrasta'); } };
+const soltar = e => { dedos.delete(e.pointerId); pinca = 0; if (!dedos.size) { if (arrastando && (e.timeStamp - giro.em > 80 || semMovimento())) pararGiro(); arrastando = false; palco.classList.remove('arrasta'); } };      // parou o dedo antes de soltar: não gira
 addEventListener('pointerup', soltar); addEventListener('pointercancel', soltar);
 palco.addEventListener('click', e => {
   if (andou > 8 && e.detail) return;           // foi arraste, não toque (detail 0 = teclado)

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 4.5.0 (29/12/2026)
+
+- **Giro com inércia:** a cena continua girando ao soltar e para sozinha.
+- **Queda em onda:** a falha se espalha pelas ligações, na ordem em que cada item para.
+- **Tráfego como fluido:** mais bolinhas onde passam mais usuários; no gargalo, o fluxo fica lento e muda de cor.
+- Quem usa menos movimento no aparelho não vê a inércia nem a onda.
+
 ## 4.4.0 (29/12/2026)
 
 - **Capacidade por servidor:** cada host recebe vCPU, memória e disco, e cada serviço, o seu consumo. A cena mostra o uso em verde, amarelo ou vermelho, inclusive ao simular quedas.

@@ -6,7 +6,7 @@ O arquivo já contém o Three.js e as fontes: abre **sem internet** e sem servid
 
 **Abrir o app:** https://celsoalmeidalf.github.io/ArqTI/
 
-Versão 4.4.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
+Versão 4.5.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -113,6 +113,14 @@ O host ganha uma barra de uso e a cor da situação na cena: verde até 60%, ama
 Em **Projeto → Custo mensal**. O custo dos servidores vem do cadastro do host; domínio, e-mail e licenças entram como outros custos. Cada valor aparece em R$ e US$.
 
 O dólar é digitado ou vem do botão **Usar a PTAX do Banco Central**. Essa é a única consulta externa do app: só acontece ao tocar no botão e não envia nada do projeto.
+
+### 2.5 Movimento na cena
+
+- **Giro com inércia:** ao soltar o dedo ou o mouse, a cena continua girando e para sozinha em cerca de 2 segundos. Tocar na cena para na hora.
+- **Queda em onda:** em **Simular quedas**, a falha viaja pelas ligações e cada item para na ordem em que é atingido. A ordem vem das dependências; o tempo é só visual.
+- **Tráfego:** com usuários informados no consumo dos serviços, cada ligação mostra de 2 a 10 bolinhas conforme os usuários que passam por ela. Se o servidor está acima de 60%, o fluxo fica lento e amarelo; acima de 85%, mais lento e vermelho. Ligação sem usuários informados fica com uma bolinha. Ao selecionar um nó, o rótulo da ligação mostra os usuários.
+- **Como o tráfego é estimado:** as dependências recebem todos os usuários do serviço; quem acessa o serviço divide os usuários em partes iguais. Não é medição de rede.
+- Com **menos movimento** ligado no aparelho, a inércia e a onda não acontecem.
 
 ### Tipos de registro DNS
 
