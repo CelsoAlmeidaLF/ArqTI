@@ -2024,7 +2024,7 @@ const VISTAS = {
   },
   lan() {
     const t = dados.nodes.lan.length - 1;
-    return ['Configuração de rede', `${t} ${t === 1 ? 'host' : 'hosts'} em ${dados.redes.length} ${dados.redes.length === 1 ? 'rede' : 'redes'}`, `<div class="par"><button class="bt p" data-a="novo">Novo host</button><button class="bt" data-a="novaRede">Nova rede</button></div>
+    return ['Configuração de rede', `${t} ${t === 1 ? 'host' : 'hosts'} em ${dados.redes.length} ${dados.redes.length === 1 ? 'rede' : 'redes'}`, `<div class="par" style="flex-wrap:wrap;gap:6px;"><button class="bt p" data-a="novo">Novo host</button><button class="bt" data-a="novaRede">Nova rede</button><button class="bt" data-a="alternarEdicao">${ui.editando ? 'Modo Edição' : 'Modo Visualização'}</button><button class="bt" data-a="desfazerAcao"${passado.length ? '' : ' disabled'}>Desfazer</button><button class="bt" data-a="refazerAcao"${futuro.length ? '' : ' disabled'}>Refazer</button></div>
       ${dados.redes.map(d => {
         const hs = hostsDe(d.id).sort((a, b) => (ipNum(a.ip) ?? 1e12) - (ipNum(b.ip) ?? 1e12)), f = faixa(d.cidr);
         return `<section><div class="gr"><h3>${esc(d.nome)}<small>${esc(d.cidr || 'Sem faixa de IPs')}${f ? ` · ${hs.length} de ${f.hosts.toLocaleString('pt-BR')} IPs` : ''}</small></h3><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="bt" data-a="subirRede" data-v="${esc(d.id)}" title="Subir rede" aria-label="Subir rede">↑</button><button class="bt" data-a="descerRede" data-v="${esc(d.id)}" title="Descer rede" aria-label="Descer rede">↓</button><button class="bt" data-a="duplicarRede" data-v="${esc(d.id)}" title="Duplicar rede">Duplicar</button><button class="bt" data-a="editarRede" data-v="${esc(d.id)}">Editar rede</button></div></div>
@@ -2327,6 +2327,9 @@ const ACOES = {
   atrib: v => { est.host.atrib = v; pintarPainel(); },
   listaLan() { if (est.modo !== 'lan') irModo('lan'); est.host = est.rd = null; selecionar(null); abrirPainel('lan'); },
   editarHost(v) { est.host = null; est.aba = 'editar'; selecionar(v); abrirPainel('no'); },
+  alternarEdicao() { ui.editando = !ui.editando; salvarUi(); pintarPainel(); toast(ui.editando ? 'Modo Edição ativo' : 'Modo Visualização (somente leitura)'); },
+  desfazerAcao() { desfazer(); },
+  refazerAcao() { refazer(); },
   editarRede(v) { est.rd = rascunhoRede(dados.redes.find(d => d.id === v)); selecionar(null); abrirPainel('rede'); },
   duplicarRede(v) {
     if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para duplicar redes.');
