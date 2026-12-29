@@ -36,13 +36,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Build Angular (Homologação -> /ArqTI/hom/)
-        working-directory: hom-src
-        run: |
-          npm install --legacy-peer-deps
-          npx ng build --base-href /ArqTI/hom/
-
-      - name: Montar artefato combinado (Prod na raiz + Hom em /hom/)
+      - name: Montar artefato combinado (Prod na raiz + Hom 3D em /hom/)
         run: |
           mkdir -p site/hom
           if [ -f prod-src/angular.json ]; then
@@ -51,8 +45,8 @@ jobs:
           else
             cp -r prod-src/* site/ || true
           fi
-          cp -r hom-src/dist/*/browser/* site/hom/
-          rm -rf site/hom/.git
+          cp hom-src/index.html hom-src/manifest.webmanifest hom-src/sw.js hom-src/icone-*.png site/hom/ 2>/dev/null || true
+          rm -rf site/hom/.git site/.git
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
