@@ -336,7 +336,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.0', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.8.0', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -2015,7 +2015,7 @@ const VISTAS = {
       return `<section><h3 style="color:${corSec};">${tit} <small>(${lista.length})</small></h3>${itens.length ? `<ul class="lista">${itens.map(([n, mod, tag]) => `<li class="pj"><button data-a="ir" data-m="${mod}" data-v="${esc(n.id)}"><span>${esc(mod === 'lan' ? nomeHost(n) : (n.label || n.nome || n.id))}</span><em>${esc(tag)}</em></button></li>`).join('')}</ul>` : '<p class="nota">Nenhum item nesta camada.</p>'}</section>`;
     }).join('');
     const total = MODOS.reduce((s, m) => s + dados.nodes[m].length, 0);
-    return ['Ecossistema completo', `${total} nós em 4 topologias (DNS · Arch · LAN/WAN · BD)`, `<p class="nota">Visão unificada de todas as camadas. Clique em qualquer item para saltar direto para a cena 3D correspondente.</p>${secoes}`];
+    return ['Ecossistema completo', `${total} nós em 4 topologias (DNS · Arch · LAN/WAN · BD)`, `<div class="par" style="margin-bottom:8px;"><button class="bt p" data-a="abrirEco3D">Abrir gráfico 3D unificado</button></div><p class="nota">Visão unificada de todas as camadas. Clique em qualquer item para saltar direto para a cena 3D correspondente.</p>${secoes}`];
   },
   quedas() {
     const f = propagar(est.quedas), o = est.quedas.map(k => { const [m, id] = k.split('|'); return [no(id, m), m, CFG[m].nome]; });
@@ -2341,6 +2341,7 @@ const ACOES = {
   listaLan() { if (est.modo !== 'lan') irModo('lan'); est.host = est.rd = null; selecionar(null); abrirPainel('lan'); },
   editarHost(v) { est.host = null; est.aba = 'editar'; selecionar(v); abrirPainel('no'); },
   abrirEco() { abrirPainel('ecossistema'); },
+  abrirEco3D() { abrirEcossistema3D(); },
   alternarEdicao() { ui.editando = !ui.editando; salvarUi(); pintarPainel(); toast(ui.editando ? 'Modo Edição ativo' : 'Modo Visualização (somente leitura)'); },
   desfazerAcao() { desfazer(); },
   refazerAcao() { refazer(); },
@@ -3617,6 +3618,103 @@ if (primeiroUso) { marcarDemo(true); if (!ui.visto) abrirPainel('inicio'); }
 requestAnimationFrame(animar);
 // refaz os textos em canvas quando as fontes terminam de carregar
 document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', '500 20px "Roboto Mono Variable"'].map(f => document.fonts.load(f)))).then(construirTudo).catch(() => {});
+
+function abrirEcossistema3D() {
+  if (typeof THREE === 'undefined') return toast('Three.js não carregado.');
+  document.getElementById('eco-3d-overlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'eco-3d-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(14,18,16,0.92);backdrop-filter:blur(16px) saturate(180%);display:flex;flex-direction:column;';
+  ov.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid #2C3733;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#E6EFEA;gap:12px;flex-wrap:wrap;">
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+        <strong style="font-size:14px;color:#6FCF97;">Ecossistema 3D</strong>
+        <span style="color:#7FA6CF;">● DNS / WAN</span>
+        <span style="color:#6FCF97;">● Arquitetura</span>
+        <span style="color:#E0C185;">● LAN / Hosts</span>
+        <span style="color:#a78bfa;">● Bancos (BD)</span>
+      </div>
+      <button type="button" id="eco-3d-fechar" class="bt">Fechar (Esc)</button>
+    </div>
+    <div id="eco-3d-stage" style="flex:1;position:relative;overflow:hidden;cursor:grab;"></div>`;
+  document.body.appendChild(ov);
+
+  const stage = ov.querySelector('#eco-3d-stage');
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, stage.clientWidth / Math.max(1, stage.clientHeight), 0.1, 200);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+  stage.appendChild(renderer.domElement);
+
+  const root = new THREE.Group();
+  scene.add(root);
+
+  const addRing = (r, y, hex, op = 0.25) => {
+    const pts = [];
+    for (let i = 0; i < 96; i++) { const a = (i / 96) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)); }
+    root.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: op })));
+  };
+  addRing(3.4, 3.6, 0x7FA6CF, 0.35);
+  addRing(5.8, 0.0, 0x6FCF97, 0.32);
+  addRing(8.2, -3.4, 0xE0C185, 0.28);
+  addRing(3.2, -5.8, 0xa78bfa, 0.32);
+
+  const posMap = new Map();
+  const geo = new THREE.SphereGeometry(0.28, 16, 16);
+  const placeLayer = (list, r, y, hex, key) => {
+    list.forEach((n, i) => {
+      const a = (i / Math.max(1, list.length)) * Math.PI * 2;
+      const p = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: hex }));
+      mesh.position.copy(p);
+      root.add(mesh);
+      posMap.set(`${key}|${n.id}`, p);
+    });
+  };
+  placeLayer(dados.nodes.dns, 3.4, 3.6, 0x7FA6CF, 'dns');
+  placeLayer(dados.nodes.arch, 5.8, 0.0, 0x6FCF97, 'arch');
+  placeLayer(dados.nodes.lan, 8.2, -3.4, 0xE0C185, 'lan');
+  placeLayer(dados.bancos.length ? dados.bancos : dados.nodes.bd, 3.2, -5.8, 0xa78bfa, 'bd');
+
+  const addCurve = (a, b, hex) => {
+    if (!a || !b) return;
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    mid.multiplyScalar(1.18);
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+    root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(24)), new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 0.45 })));
+  };
+  dados.nodes.dns.forEach(n => n.targetArch && addCurve(posMap.get(`dns|${n.id}`), posMap.get(`arch|${n.targetArch}`), 0x7FA6CF));
+  dados.nodes.arch.forEach(n => (n.hosts || []).forEach(h => addCurve(posMap.get(`lan|${h}`), posMap.get(`arch|${n.id}`), 0x6FCF97)));
+  dados.bancos.forEach(b => b.onde && addCurve(posMap.get(b.onde), posMap.get(`bd|${b.id}`), 0xa78bfa));
+
+  let theta = 0.6, phi = 1.15, dist = 22, drag = false, lx = 0, ly = 0, raf = 0, vivo = true;
+  const onDown = e => { drag = true; lx = e.clientX; ly = e.clientY; stage.style.cursor = 'grabbing'; };
+  const onMove = e => { if (!drag) return; theta -= (e.clientX - lx) * 0.008; phi = Math.max(0.25, Math.min(2.8, phi - (e.clientY - ly) * 0.008)); lx = e.clientX; ly = e.clientY; };
+  const onUp = () => { drag = false; stage.style.cursor = 'grab'; };
+  const onWheel = e => { e.preventDefault(); dist = Math.max(10, Math.min(48, dist + e.deltaY * 0.02)); };
+  const onResize = () => { if (!vivo) return; camera.aspect = stage.clientWidth / Math.max(1, stage.clientHeight); camera.updateProjectionMatrix(); renderer.setSize(stage.clientWidth, stage.clientHeight); };
+  const fechar = () => { vivo = false; cancelAnimationFrame(raf); removeEventListener('resize', onResize); removeEventListener('keydown', onKey); ov.remove(); renderer.dispose(); };
+  const onKey = e => { if (e.key === 'Escape') fechar(); };
+
+  stage.addEventListener('pointerdown', onDown);
+  addEventListener('pointermove', onMove);
+  addEventListener('pointerup', onUp);
+  stage.addEventListener('wheel', onWheel, { passive: false });
+  addEventListener('resize', onResize);
+  addEventListener('keydown', onKey);
+  ov.querySelector('#eco-3d-fechar').addEventListener('click', fechar);
+
+  const loop = () => {
+    if (!vivo) return;
+    if (!drag) theta += 0.0025;
+    camera.position.set(dist * Math.sin(phi) * Math.cos(theta), dist * Math.cos(phi), dist * Math.sin(phi) * Math.sin(theta));
+    camera.lookAt(0, -0.5, 0);
+    renderer.render(scene, camera);
+    raf = requestAnimationFrame(loop);
+  };
+  loop();
+}
 
 </script>
 </body>
