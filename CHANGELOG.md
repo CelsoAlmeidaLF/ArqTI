@@ -1,5 +1,11 @@
 # Mudanças
 
+## 4.3.0 (29/12/2026)
+
+- Novo cálculo de **Capacidade**: quanto mais usuários simultâneos, quanto de processamento, memória, disco e banda é preciso, com servidor recomendado, gráfico, tabela de escalonamento e simulação de pico.
+- O núcleo da cena não tem mais o ícone: ficam só as legendas, centralizadas, com o nome do projeto em cima em todos os modos.
+- Os projetos já salvos abrem sem mudança e recebem os valores iniciais da capacidade.
+
 ## 4.2.0 (29/12/2026)
 
 - **Bancos** agora é um globo: cada nó é um banco ou uma tabela. Os bancos se ligam entre si e às suas tabelas.

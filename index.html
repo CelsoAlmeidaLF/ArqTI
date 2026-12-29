@@ -202,6 +202,16 @@ option{background:var(--surface);color:var(--text)}
 .impacto.on{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
 .impacto .chave{border:0}
 .erro{color:var(--danger);font-size:14px}
+input[type=range].faixa{width:100%;height:44px;min-height:0;padding:0;border:0;background:none;accent-color:var(--live);cursor:pointer}
+#cap-res{display:grid;gap:22px}
+.cap-ideal{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;padding:14px;border:1px solid var(--live)}
+.cap-ideal b{display:block;font:700 22px/1.2 var(--mono);color:var(--text)} .cap-ideal .m b{font-size:16px} .cap-ideal span{font-size:13px;color:var(--muted)}
+.cap-m{--c:var(--live);display:grid;gap:6px} .cap-m.atencao{--c:var(--amber)} .cap-m.critico{--c:var(--danger)}
+.cap-m p{display:flex;justify-content:space-between;gap:10px;font-size:14px} .cap-m p b{font-family:var(--mono);color:var(--c)} .cap-m small{font:400 13px/1.35 var(--mono);color:var(--muted)}
+.cap-b{height:8px;background:var(--surface-2)} .cap-b i{display:block;height:100%;background:var(--c)}
+.cap-g{width:100%;height:auto;display:block} .cap-g text{font:400 11px var(--mono);fill:var(--muted)} .cap-g path{fill:none;stroke-width:2.500}
+.cap-leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted)} .cap-leg i{display:inline-block;width:16px;height:3px;margin-right:6px;vertical-align:middle}
+.cap-t{width:100%;border-collapse:collapse;font:400 13px/1.3 var(--mono)} .cap-t :is(th,td){padding:9px 4px;border-bottom:1px solid var(--line);text-align:right} .cap-t :is(th,td):first-child{text-align:left} .cap-t thead th{color:var(--muted);font-weight:500} .cap-t .on{color:var(--live);background:color-mix(in srgb,var(--live) 10%,transparent)}
 
 #toast{position:fixed;z-index:20;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,12px);display:flex;align-items:center;gap:14px;min-height:46px;padding:0 18px;opacity:0;visibility:hidden;transition:.2s var(--ease);--cut:10px;max-width:calc(100vw - 32px);font-size:14px}
 #toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
@@ -222,6 +232,7 @@ body.limpo :is(#quedas,#b-novo,#abas,#rail,#leitura,#painel,#via){display:none}
   #abas [aria-selected=true]{box-shadow:inset 0 2px var(--live)}
   #rail{left:50%;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex}
   #rail hr,#rail .so-web{display:none}
+  #rail button{width:min(46px,(100vw - 12px)/7)}
   #rail button::after{content:none}
   #marca{max-width:calc(100vw - 186px)} #marca div{min-width:0} #marca :is(h1,p){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #leitura{left:auto;right:6px;bottom:auto;top:calc(8px + env(safe-area-inset-top))}
@@ -314,8 +325,8 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.2.0', data: '29/12/2026',
-  descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si e simular quedas.'
+  nome: 'ArqTI', versao: '4.3.0', data: '29/12/2026',
+  descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade do servidor.'
 };
 const TAU = Math.PI * 2;
 const MODOS = ['arch', 'dns', 'lan', 'bd'];
@@ -325,6 +336,41 @@ const CFG = {
   lan: { nome: 'Rede LAN', icone: 'server', camadas: [['host', 'Host']], padrao: 'host', protocolo: 'LAN' },
   bd: { nome: 'Bancos', icone: 'db', camadas: [['tabela', 'Tabela']], padrao: 'tabela', protocolo: 'N:1' }
 };
+
+/* Capacidade do servidor. Mesmas fórmulas e coeficientes de capacidade-vps.ts, do painel Systekna:
+   são estimativas, ainda sem calibração por teste de carga. */
+const CAP_PERFIS = {     // vCPU e GB por usuário simultâneo; MB de disco e GB de banda por mês por cadastrado
+  leve: { nome: 'Leve', ex: 'leitura e agenda', cpu: .008, ram: .006, disco: 5, banda: .35 },
+  moderado: { nome: 'Moderado', ex: 'agenda e caixa', cpu: .0158, ram: .01, disco: 20, banda: .8 },
+  pesado: { nome: 'Pesado', ex: 'relatórios e anexos', cpu: .03, ram: .018, disco: 120, banda: 2.5 }
+};
+const CAP_BASE = { cpu: .15, ram: 1.9, disco: 20 }, CAP_FOLGA = 60, CAP_CRITICO = 85, CAP_MAX = 100000;
+const CAP_OPCOES = {
+  cpu: [1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64], ram: [2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128],
+  disco: [40, 80, 120, 160, 240, 320, 480, 640, 1000, 2000], banda: [1, 2, 4, 8, 16, 32, 64]
+};
+const CAP_TAXAS = [10, 20, 30, 50];
+const CAP_PADRAO = { usuarios: 100, taxa: 30, perfil: 'moderado', cpu: 2, ram: 8, disco: 80, banda: 1 };
+function sanearCap(b) {
+  const r = { ...CAP_PADRAO };
+  if (Number.isInteger(b?.usuarios) && b.usuarios >= 1 && b.usuarios <= CAP_MAX) r.usuarios = b.usuarios;
+  if (CAP_TAXAS.includes(b?.taxa)) r.taxa = b.taxa;
+  if (Object.hasOwn(CAP_PERFIS, b?.perfil)) r.perfil = b.perfil;
+  for (const k in CAP_OPCOES) if (CAP_OPCOES[k].includes(b?.[k])) r[k] = b[k];
+  return r;
+}
+/** Quanto a demanda consome: vCPU, GB de memória, GB de disco e TB de banda por mês. */
+function capUso(c, usuarios = c.usuarios) {
+  const p = CAP_PERFIS[c.perfil], cadastrados = Math.round(usuarios / (c.taxa / 100));
+  return { cadastrados, cpu: CAP_BASE.cpu + usuarios * p.cpu, ram: CAP_BASE.ram + usuarios * p.ram, disco: CAP_BASE.disco + cadastrados * p.disco / 1000, banda: cadastrados * p.banda / 1000 };
+}
+/** Menor opção que deixa o uso em até 60%; null quando nem a maior basta. */
+const capIdeal = (k, uso) => CAP_OPCOES[k].find(o => o >= uso[k] / (CAP_FOLGA / 100)) ?? null;
+/** Usuários simultâneos que o servidor aguenta até o limite, em %, para um recurso. */
+function capLimite(c, k, limite) {
+  const p = CAP_PERFIS[c.perfil], porUsuario = k === 'cpu' || k === 'ram' ? p[k] : p[k] / (c.taxa / 100) / 1000;
+  return Math.max(0, Math.floor((c[k] * limite / 100 - (CAP_BASE[k] || 0)) / porUsuario));
+}
 
 const ICONS = {
   server: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
@@ -368,6 +414,7 @@ const UI_ICONS = {
   instalar: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v7M9 11.500l3 3 3-3M11 18.500h2"/>',
   digital: '<path d="M12 11v3a8 8 0 0 1-1.500 5M8 13v-2a4 4 0 0 1 8 0v2a13 13 0 0 1-1.500 7M4.500 14v-3a7.500 7.500 0 0 1 15 0v3.500"/>',
   seta: '<path d="m9 5 7 7-7 7"/>',
+  capacidade: '<path d="M4 19a9 9 0 1 1 16 0M12 15l4-5"/><circle cx="12" cy="15" r="1.500"/>',
   volta: '<path d="M19 12H5M11 6l-6 6 6 6"/>'
 };
 const svg = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${UI_ICONS[k] || ICONS[k] || ICONS.server}</svg>`;
@@ -596,7 +643,7 @@ function sanearRedes(lista, gateway) {
 /** Aceita dados salvos ou importados e devolve só o que é válido. */
 function sanear(bruto) {
   const pn = nosPadrao(), pl = ligacoesPadrao();
-  const r = { meta: { ...META_PADRAO }, nodes: {}, links: {}, redes: [], bancos: [] };
+  const r = { meta: { ...META_PADRAO }, nodes: {}, links: {}, redes: [], bancos: [], capacidade: sanearCap(bruto?.capacidade) };
   for (const k in META_PADRAO) if (bruto?.meta?.[k]) r.meta[k] = txt(bruto.meta[k]);
   r.redes = sanearRedes(bruto?.redes, r.meta.lanGateway);
   for (const m of ['arch', 'dns', 'lan']) {
@@ -727,7 +774,7 @@ function mostrarProjeto(id, d, msg) {
   if (msg) toast(msg);
 }
 /** Projeto de demonstração: o do primeiro uso ou qualquer um ainda igual ao original. */
-const assinatura = (d, bd = d.nodes.bd?.length || d.bancos?.length) => JSON.stringify([d.nodes.arch, d.nodes.dns, d.nodes.lan, d.links.arch, d.links.dns, d.links.lan, d.redes, ...(bd ? [d.nodes.bd, d.links.bd, d.bancos] : [])]);
+const assinatura = (d, bd = d.nodes.bd?.length || d.bancos?.length) => JSON.stringify([d.nodes.arch, d.nodes.dns, d.nodes.lan, d.links.arch, d.links.dns, d.links.lan, d.redes, d.capacidade, ...(bd ? [d.nodes.bd, d.links.bd, d.bancos] : [])]);
 function demos() {
   const pd = sanear({}), o = [assinatura(pd), assinatura(pd, false)];       // com e sem os bancos, que chegaram na versão 4
   return lerIndice().lista.filter(p => { const d = p.id === projId ? dados : ler(KEYS.projeto + p.id); return d?.nodes && (p.demo || o.includes(assinatura(sanear(d)))); })
@@ -954,27 +1001,25 @@ function arcos(r, larg, trechos, mat) {
 }
 
 const LOGO_SVG = document.querySelector('#marca svg').outerHTML;
-const LOGO = [...document.querySelectorAll('#marca path')].map(p => [new Path2D(p.getAttribute('d')), p.getAttribute('fill')]);
-function spriteNucleo(titulo, l1, l2) {
+/** Legendas do núcleo. O nome do projeto vem sempre em cima: como título ou, nos outros casos, em uma linha própria (`proj`). */
+function spriteNucleo(titulo, l1, l2, proj) {
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1024; c.height = 1024;
-  const fd = x.createRadialGradient(512, 540, 60, 512, 540, 480);
+  const fd = x.createRadialGradient(512, 512, 60, 512, 512, 480);
   fd.addColorStop(0, cor.bg + 'e6'); fd.addColorStop(.6, cor.bg + 'b3'); fd.addColorStop(1, cor.bg + '00');
   x.fillStyle = fd; x.fillRect(0, 0, 1024, 1024);
-  const el = titulo ? 4.3 : 2.9;                // na bolha o logo é menor
-  x.save(); x.translate(512 - 52.2 * el, titulo ? 190 : 315); x.scale(el, el);
-  for (const [p, f] of LOGO) { x.fillStyle = f.startsWith('var') ? cor.logo : f; x.fill(p); }
-  x.restore();
   const linhaTxt = (s, y, px, fonte, cr) => {
     x.font = fonte.replace('PX', px); const w = x.measureText(s).width;
     if (w > 900) x.font = fonte.replace('PX', px * 900 / w);
     x.fillStyle = cr; x.fillText(s, 512, y);
   };
   x.textAlign = 'center'; x.shadowColor = cor.bg; x.shadowBlur = 26;
-  if (!titulo) for (let i = 0; i < 2; i++) linhaTxt(l1, 640, 66, '500 PXpx "Roboto Mono Variable",monospace', cor.text);
-  else for (let i = 0; i < 2; i++) {
-    linhaTxt(titulo, 660, 92, '700 PXpx "Montserrat Variable",sans-serif', cor.text);
-    linhaTxt(l1, 740, 54, '500 PXpx "Roboto Mono Variable",monospace', cor.live);
-    linhaTxt(l2, 808, 48, '500 PXpx "Roboto Mono Variable",monospace', cor.muted);
+  const d = proj ? 24 : 0, mono = 'PXpx "Roboto Mono Variable",monospace', sans = 'PXpx "Montserrat Variable",sans-serif';
+  for (let i = 0; i < 2; i++) {
+    if (proj) linhaTxt(proj, titulo ? 404 : 488, titulo ? 48 : 56, '600 ' + sans, titulo ? cor.muted : cor.text);
+    if (!titulo) { linhaTxt(l1, proj ? 572 : 536, 66, '500 ' + mono, cor.text); continue; }
+    linhaTxt(titulo, 471 + d, 92, '700 ' + sans, cor.text);
+    linhaTxt(l1, 551 + d, 54, '500 ' + mono, cor.live);
+    linhaTxt(l2, 619 + d, 48, '500 ' + mono, cor.muted);
   }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
@@ -983,25 +1028,25 @@ function spriteNucleo(titulo, l1, l2) {
 }
 const TXT_NUCLEO = {
   arch: () => [dados.meta.brand, viaNo()?.label || dados.meta.dns, dados.meta.ip],
-  dns: () => ['', ipValido(dados.meta.ip) ? dados.meta.ip : 'IP não definido', ''],
-  lan: () => [dados.meta.lanGateway, centro('lan').sub || 'Gateway LAN', dados.redes.length > 1 ? `${dados.redes.length} redes` : dados.redes[0].cidr],
-  bd: () => { const b = bancoDe(est.banco), n = dados.bancos.length; return b ? [b.nome, SGBD[b.sgbd], nTab(tabelasDe(b.id).length)] : [dados.meta.brand, `${n} ${n === 1 ? 'banco' : 'bancos'}`, nTab(dados.nodes.bd.length)]; }
+  dns: () => ['', ipValido(dados.meta.ip) ? dados.meta.ip : 'IP não definido', '', dados.meta.brand],
+  lan: () => [dados.meta.lanGateway, centro('lan').sub || 'Gateway LAN', dados.redes.length > 1 ? `${dados.redes.length} redes` : dados.redes[0].cidr, dados.meta.brand],
+  bd: () => { const b = bancoDe(est.banco), n = dados.bancos.length; return b ? [b.nome, SGBD[b.sgbd], nTab(tabelasDe(b.id).length), dados.meta.brand] : [dados.meta.brand, `${n} ${n === 1 ? 'banco' : 'bancos'}`, nTab(dados.nodes.bd.length)]; }
 };
 const viaNo = () => est.via && no(est.via, 'dns');
 
-/** Liga ou desliga o núcleo. Na bolha, o logo e o IP continuam visíveis. */
+/** Liga ou desliga o núcleo. Na bolha, o IP continua visível. */
 function mostrarNucleo(m, w = mundo[m]) {
   w.nucleo.visible = ui.nucleo || m === 'dns';
-  for (const o of w.nucleo.children) o.visible = ui.nucleo || o === w.logo;
+  for (const o of w.nucleo.children) o.visible = ui.nucleo || o === w.legenda;
 }
 /** Núcleo: casca de pontos ("ghost") dentro de anéis segmentados que giram. */
 const escala = m => (alto ? 1.25 : 1) * (m === 'dns' ? 1.04 : 1);
 function criarNucleo(m, w) {
-  const g = new THREE.Group(), k = escala(m), logo = spriteNucleo(...TXT_NUCLEO[m]());
-  if (m === 'dns') { logo.scale.multiplyScalar(1.04); logo.material.opacity = cor.claro ? .75 : .62; }   // conteúdo da bolha em segundo plano
-  // máscara de profundidade: metade de trás do núcleo fica atrás do logo e do IP; a da frente passa sobre eles
-  const mascara = new THREE.Sprite(new THREE.SpriteMaterial({ map: logo.material.map, alphaTest: .5, colorWrite: false }));
-  mascara.scale.copy(logo.scale); mascara.renderOrder = .5;
+  const g = new THREE.Group(), k = escala(m), legenda = spriteNucleo(...TXT_NUCLEO[m]());
+  if (m === 'dns') { legenda.scale.multiplyScalar(1.04); legenda.material.opacity = cor.claro ? .75 : .62; }   // conteúdo da bolha em segundo plano
+  // máscara de profundidade: metade de trás do núcleo fica atrás da legenda; a da frente passa sobre eles
+  const mascara = new THREE.Sprite(new THREE.SpriteMaterial({ map: legenda.material.map, alphaTest: .5, colorWrite: false }));
+  mascara.scale.copy(legenda.scale); mascara.renderOrder = .5;
   const casca = new THREE.Points(new THREE.IcosahedronGeometry(2.05 * k, 9), new THREE.PointsMaterial({ color: cor.live, size: m === 'dns' ? .05 : .042, transparent: true, opacity: cor.claro ? .5 : m === 'dns' ? .3 : .26, depthWrite: false, blending: brilho() }));
   const fio = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.92 * k, 1)), linha(cor.accent, .16));
   const a1 = arcos(2.45 * k, .07, [[0, 1.5], [2, .5], [3.2, 1.9], [5.6, .3]], chapa(cor.accent, m === 'dns' ? .4 : .8));
@@ -1010,8 +1055,8 @@ function criarNucleo(m, w) {
   a1.rotation.set(.42, 0, .18); a2.rotation.set(-.5, 0, .32); a3.rotation.copy(a1.rotation);
   g.add(casca, fio, a1, a2, a3);
   g.traverse(o => { o.renderOrder = 3; });
-  g.add(mascara, logo);
-  w.nucleo = g; w.logo = logo; w.mascara = mascara; mostrarNucleo(m, w); w.gira = [[casca, .1], [fio, -.07], [a1, .16], [a2, -.22], [a3, .05]];
+  g.add(mascara, legenda);
+  w.nucleo = g; w.legenda = legenda; w.mascara = mascara; mostrarNucleo(m, w); w.gira = [[casca, .1], [fio, -.07], [a1, .16], [a2, -.22], [a3, .05]];
   return g;
 }
 
@@ -1312,7 +1357,9 @@ function passo(dt, direto = false) {
     if (vis) fila.push(o);
   }
   // reserva o lugar do IP dentro do núcleo, para nenhum nome cobrir o número
-  const caixaIp = m === 'dns' && [cx - rNuc * .8, cy + rNuc * .22, cx + rNuc * .8, cy + rNuc * .56, null];
+  const caixaIp = m === 'dns' && [cx - rNuc * .8, cy - rNuc * .24, cx + rNuc * .8, cy + rNuc * .24, null];
+  // nos outros modos, só os nomes dos nós de trás cedem lugar às legendas do núcleo
+  const caixaNuc = m !== 'dns' && ui.nucleo && [cx - rNuc, cy - rNuc * .34, cx + rNuc, cy + rNuc * .34], cruza = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   // esconde textos que se sobrepõem, dando prioridade ao que está na frente
   if (quadro % 6 === 0) {
     const caixas = fila.map(o => [o.x - 18, o.y - 18, o.x + 18, o.y + 18, o]);
@@ -1322,7 +1369,7 @@ function passo(dt, direto = false) {
       const dx = Math.max(6 + o.w / 2 - o.x, 0) - Math.max(o.x + o.w / 2 + 6 - W, 0);   // não deixa o texto sair da tela
       if (o.dx !== dx) o.t.style.marginLeft = (o.dx = dx) + 'px';
       const c = [o.x + dx - o.w / 2, o.y + 22, o.x + dx + o.w / 2, o.y + 22 + o.h, o];
-      const bate = (o.f < 0 && perto(o)) || caixas.some(q => q[4] !== o && c[0] < q[2] && c[2] > q[0] && c[1] < q[3] && c[3] > q[1]);
+      const bate = (o.f < 0 && (perto(o) || (caixaNuc && cruza(c, caixaNuc)))) || caixas.some(q => q[4] !== o && c[0] < q[2] && c[2] > q[0] && c[1] < q[3] && c[3] > q[1]);
       o.semT = bate && o.n.id !== sel;
       o.el.classList.toggle('sem-t', o.semT);
       if (!o.semT) caixas.push(c);
@@ -1418,7 +1465,7 @@ function fecharPainel() {
    7. INTERFACE
    ============================================================ */
 const FERR = [
-  ['busca', 'Buscar', () => alternar('busca')], ['editar', 'Editar nós', () => alternar('no')], ['projeto', 'Projeto', () => alternar('projeto')], ['projetos', 'Projetos', () => alternar('projetos')], null,
+  ['busca', 'Buscar', () => alternar('busca')], ['editar', 'Editar nós', () => alternar('no')], ['projeto', 'Projeto', () => alternar('projeto')], ['projetos', 'Projetos', () => alternar('projetos')], ['capacidade', 'Capacidade', () => alternar('capacidade')], null,
   ['desfazer', 'Desfazer', desfazer], ['refazer', 'Refazer', refazer, 1], null,
   ['mais', 'Aproximar', () => zoom(1.18), 1], ['menos', 'Afastar', () => zoom(1 / 1.18), 1], ['centro', 'Recentrar', recentrar]
 ];
@@ -1460,7 +1507,7 @@ function pintarTudo() {
   $('l-diag').className = av ? '' : 'ok';
   $('l-diag').innerHTML = svg(av ? 'alerta' : 'ok') + (av ? `${av} ${av > 1 ? 'avisos' : 'aviso'}` : 'Sem avisos');
   $('f-desfazer').disabled = !passado.length; $('f-refazer').disabled = !futuro.length;
-  for (const [id, p] of [['busca', 'busca'], ['editar', 'no'], ['exibir', 'exibir'], ['projeto', 'projeto'], ['projetos', 'projetos']]) $('f-' + id).setAttribute('aria-pressed', est.painel === p || (p === 'no' && SUBPAINEIS.includes(est.painel)) || (p === 'projetos' && est.painel === 'zerar') || (p === 'exibir' && est.painel === 'pin'));
+  for (const [id, p] of [['busca', 'busca'], ['editar', 'no'], ['exibir', 'exibir'], ['projeto', 'projeto'], ['projetos', 'projetos'], ['capacidade', 'capacidade']]) $('f-' + id).setAttribute('aria-pressed', est.painel === p || (p === 'no' && SUBPAINEIS.includes(est.painel)) || (p === 'projetos' && est.painel === 'zerar') || (p === 'exibir' && est.painel === 'pin'));
   const nv = { arch: 'Novo nó', dns: 'Novo DNS', lan: 'Novo host', bd: dados.bancos.length ? 'Novo nó' : 'Novo banco' }[est.modo];
   $('b-novo').lastChild.textContent = nv; $('vazio').lastElementChild.textContent = nv;
   $('f-editar').setAttribute('aria-label', { arch: 'Editar nós', dns: 'Configurar DNS', lan: 'Configurar rede', bd: 'Configurar bancos' }[est.modo]);
@@ -1735,7 +1782,7 @@ const VISTAS = {
   },
   projeto() {
     const d = diagnostico(), c = (k, n) => `<label class="campo">${n}<input id="m-${k}" data-m="${k}" ${['ip', 'lanGateway'].includes(k) ? NUM : 'maxlength="120"'} value="${esc(dados.meta[k])}"></label>`;
-    return ['Projeto', 'Dados e arquivos · versão ' + APP.versao, `<section>${c('brand', 'Marca')}${c('dns', 'DNS principal')}${c('ip', 'IP do servidor')}${c('lanGateway', 'Gateway LAN')}<button class="bt" data-a="listaDns">Configurar DNS</button><button class="bt" data-a="listaLan">Configurar rede</button><button class="bt" data-a="listaBd">Modelar bancos de dados</button><button class="bt" data-a="verQuedas">Simular quedas</button></section>
+    return ['Projeto', 'Dados e arquivos · versão ' + APP.versao, `<section>${c('brand', 'Marca')}${c('dns', 'DNS principal')}${c('ip', 'IP do servidor')}${c('lanGateway', 'Gateway LAN')}<button class="bt" data-a="listaDns">Configurar DNS</button><button class="bt" data-a="listaLan">Configurar rede</button><button class="bt" data-a="listaBd">Modelar bancos de dados</button><button class="bt" data-a="verQuedas">Simular quedas</button><button class="bt" data-a="verCapacidade">Calcular capacidade</button></section>
       <section id="s-diag"><h3>Diagnóstico</h3>${d.length ? `<ul class="lista">${d.map(x => `<li class="${x.tipo}"><button data-a="ir" data-m="${x.modo}" data-v="${esc(x.id)}">${svg(x.tipo === 'aviso' ? 'alerta' : 'info')}<span>${esc(x.texto)}</span></button></li>`).join('')}</ul>` : '<p class="nota">Nenhum problema encontrado.</p>'}</section>
       <section><h3>Relatórios em PDF</h3><button class="bt p" data-a="relatorio" data-v="arch">Arquitetura do sistema</button><button class="bt p" data-a="relatorio" data-v="dns">DNS</button><button class="bt p" data-a="relatorio" data-v="lan">Arquitetura de rede</button><button class="bt p" data-a="relatorio" data-v="bd">Bancos de dados</button><button class="bt" data-a="relatorio" data-v="tudo">Completo, com todos</button></section>
       <section><h3>Arquivos</h3><div class="par"><button class="bt" data-a="exportar">Exportar JSON</button><button class="bt" data-a="importar">Importar JSON</button><button class="bt" data-a="imagem">Salvar imagem</button><button class="bt" data-a="copiar">Copiar JSON</button></div><p class="erro" id="p-erro" role="alert"></p></section>
@@ -2050,6 +2097,7 @@ $('painel').addEventListener('change', e => { adiar = true; try { aoMudarCampo(e
 function aoMudarCampo(t) {
   const d = t.dataset; let v = t.value.trim();
   if (d.u) { ui[d.u] = v; salvarUi(); toast('Configuração salva'); }
+  else if (d.cap) mudarCap(d.cap, v);
   else if (d.lv) { if (v) ACOES.vincular(d.lv, v); }
   else if (d.c === 'queda') { const k = chaveDe(est.sel); est.quedas = t.checked ? [...est.quedas, k] : est.quedas.filter(x => x !== k); marcar(); pintarTudo(); }
   else if (d.c) {
@@ -2129,6 +2177,73 @@ function foto() {
 }
 const nomeArquivo = () => plano(dados.meta.brand).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'projeto';
 function salvarImagem() { foto().toBlob(b => baixar(`${nomeArquivo()}-${est.modo}.png`, b)); }
+
+/* ============================================================
+   CAPACIDADE: usuários simultâneos × processamento e memória
+   ============================================================ */
+const CAP_REC = { cpu: ['Processamento', 'vCPU'], ram: ['Memória', 'GB'], disco: ['Disco', 'GB'], banda: ['Banda por mês', 'TB'] };
+const num = (v, d = 0) => v.toLocaleString('pt-BR', { maximumFractionDigits: d });
+const capValor = (k, v) => k === 'disco' && v >= 1000 ? `${num(v / 1000, 1)} TB` : `${num(v, k === 'cpu' || k === 'banda' ? 2 : 1)} ${CAP_REC[k][1]}`;
+const capIdealTxt = (k, uso) => { const v = capIdeal(k, uso); return v ? capValor(k, v) : `+ de ${capValor(k, CAP_OPCOES[k].at(-1))}`; };
+const capEstado = p => p > CAP_CRITICO ? ['critico', 'Crítico'] : p > CAP_FOLGA ? ['atencao', 'Atenção'] : ['folgado', 'Folgado'];
+const capUsuarios = c => c.usuarios * (est.pico ? 2 : 1);
+const capCenarios = c => [...new Set([10, 100, 250, 500, 1000, 2500, capUsuarios(c)])].sort((a, b) => a - b);
+function capGrafico(c) {
+  const n = capUsuarios(c), max = Math.max(1000, n * 1.25), X = u => 34 + u / max * 280, Y = p => 128 - p * 1.16;
+  const reta = k => { const p = u => capUso(c, u)[k] / c[k] * 100; return `M${X(0)} ${Y(p(0)).toFixed(1)}L${X(max)} ${Y(p(max)).toFixed(1)}`; };
+  return `<svg class="cap-g" viewBox="0 0 320 150" role="img" aria-label="Uso de processamento e memória do servidor conforme os usuários simultâneos"><defs><clipPath id="cap-clip"><rect x="34" y="10" width="280" height="120"/></clipPath></defs>
+    ${[0, 50, 100].map(p => `<path d="M34 ${Y(p)}H314" stroke="var(--line)" style="stroke-width:1"/><text x="28" y="${Y(p) + 4}" text-anchor="end">${p}%</text>`).join('')}
+    ${[[CAP_FOLGA, 'amber'], [CAP_CRITICO, 'danger']].map(([p, k]) => `<path d="M34 ${Y(p)}H314" stroke="var(--${k})" stroke-dasharray="4 4" style="stroke-width:1"/>`).join('')}
+    <g clip-path="url(#cap-clip)"><path d="${reta('ram')}" stroke="var(--blue)"/><path d="${reta('cpu')}" stroke="var(--live)"/></g>
+    <path d="M${X(n).toFixed(1)} 12V128" stroke="var(--text)" style="stroke-width:1"/>
+    <text x="34" y="146">0</text><text x="314" y="146" text-anchor="end">${num(max)} usuários</text></svg>
+    <div class="cap-leg"><span><i style="background:var(--live)"></i>Processamento</span><span><i style="background:var(--blue)"></i>Memória</span><span>Tracejado: ${CAP_FOLGA}% e ${CAP_CRITICO}%</span></div>`;
+}
+/** Parte do painel que muda enquanto o controle de usuários é arrastado. */
+function capResultado(c) {
+  const n = capUsuarios(c), uso = capUso(c, n), grande = Object.keys(CAP_OPCOES).some(k => !capIdeal(k, uso));
+  const menor = Object.keys(CAP_OPCOES).map(k => [k, capLimite(c, k, CAP_CRITICO)]).sort((a, b) => a[1] - b[1])[0];
+  return `<section><h3>Servidor recomendado para ${num(n)} ${n === 1 ? 'usuário' : 'usuários'}${est.pico ? ' (pico)' : ''}</h3>
+      <div class="cap-ideal">${Object.keys(CAP_REC).map((k, i) => `<div class="${i > 1 ? 'm' : ''}"><span>${CAP_REC[k][0]}</span><b>${capIdealTxt(k, uso)}</b></div>`).join('')}</div>
+      <p class="nota">${grande ? 'A demanda passa da maior opção. Divida a carga entre mais servidores.' : `Menor opção que mantém o uso em até ${CAP_FOLGA}%, com folga para picos.`} Cerca de ${num(uso.cadastrados)} usuários cadastrados.</p></section>
+    <section><h3>Uso do servidor atual</h3>${Object.keys(CAP_REC).map(k => { const p = uso[k] / c[k] * 100, [cl, nome] = capEstado(p); return `<div class="cap-m ${cl}"><p><span>${CAP_REC[k][0]}</span><b>${num(p)}% · ${nome}</b></p><div class="cap-b"><i style="width:${Math.min(100, p).toFixed(1)}%"></i></div><small>${capValor(k, uso[k])} de ${capValor(k, c[k])}</small></div>`; }).join('')}
+      <p class="nota">${menor[1] ? `Aguenta até <b>${num(menor[1])}</b> usuários simultâneos antes de ficar crítico.` : 'Este servidor já fica crítico só com o sistema ligado.'} Quem limita primeiro: ${CAP_REC[menor[0]][0].toLowerCase()}.</p></section>
+    <section><h3>Uso conforme os usuários</h3>${capGrafico(c)}</section>
+    <section><h3>Escalonamento</h3><table class="cap-t"><thead><tr><th scope="col">Usuários</th><th scope="col">Consumo</th><th scope="col">Recomendado</th></tr></thead><tbody>${capCenarios(c).map(u => { const x = capUso(c, u); return `<tr class="${u === n ? 'on' : ''}"><td>${num(u)}</td><td>${num(x.cpu, 1)} vCPU<br>${num(x.ram, 1)} GB</td><td>${capIdealTxt('cpu', x)}<br>${capIdealTxt('ram', x)}</td></tr>`; }).join('')}</tbody></table></section>`;
+}
+VISTAS.capacidade = () => {
+  const c = dados.capacidade, sel = (k, n, l) => `<label class="campo">${n}<select id="cap-${k}" data-cap="${k}">${opcoes(l.map(([v, t]) => [String(v), t]), String(c[k]))}</select></label>`;
+  return ['Capacidade', 'Usuários × processamento e memória', `<section>
+      <label class="campo">Usuários simultâneos<input id="cap-usuarios" data-cap="usuarios" type="number" inputmode="numeric" min="1" max="${CAP_MAX}" step="1" value="${c.usuarios}"></label>
+      <input id="cap-faixa" class="faixa" data-cap="usuarios" type="range" min="10" max="1000" step="10" value="${c.usuarios}" aria-label="Usuários simultâneos, de 10 a 1.000">
+      ${sel('perfil', 'Tipo de uso', Object.entries(CAP_PERFIS).map(([k, p]) => [k, `${p.nome}: ${p.ex}`]))}
+      ${sel('taxa', 'Quantos cadastrados usam ao mesmo tempo', CAP_TAXAS.map(t => [t, `${t}%`]))}
+      <label class="chave">Simular pico, com o dobro de usuários<input type="checkbox" id="cap-pico" data-cap="pico"${est.pico ? ' checked' : ''}></label></section>
+    <section><h3>Servidor atual</h3><div class="par">${Object.keys(CAP_REC).map(k => sel(k, CAP_REC[k][0], CAP_OPCOES[k].map(v => [v, capValor(k, v)]))).join('')}</div></section>
+    <div id="cap-res">${capResultado(c)}</div>
+    <section><button class="bt" data-a="copiarCapacidade">Copiar resumo</button><p class="erro" id="p-erro" role="alert"></p>
+      <p class="nota"><b>É uma estimativa.</b> Parte de ${num(CAP_BASE.cpu, 2)} vCPU, ${num(CAP_BASE.ram, 1)} GB de memória e ${CAP_BASE.disco} GB de disco para o sistema ligado. Cada usuário simultâneo soma ${num(CAP_PERFIS[c.perfil].cpu, 4)} vCPU e ${num(CAP_PERFIS[c.perfil].ram * 1000)} MB. Confirme com um teste de carga antes de contratar.</p></section>`];
+};
+function mudarCap(k, v) {
+  if (k === 'pico') { est.pico = !est.pico; return pintarPainel(); }
+  const n = k === 'perfil' ? v : +v;
+  if (k === 'usuarios' && !(Number.isInteger(n) && n >= 1 && n <= CAP_MAX)) { toast(`Digite de 1 a ${num(CAP_MAX)} usuários`); return pintarPainel(); }
+  editar(() => { dados.capacidade[k] = n; });
+}
+// arrastar ou digitar atualiza o resultado na hora; só é salvo ao soltar ou sair do campo
+$('painel').addEventListener('input', e => {
+  if (e.target.dataset.cap !== 'usuarios') return;
+  const n = +e.target.value; if (!Number.isInteger(n) || n < 1 || n > CAP_MAX) return;
+  $(e.target.id === 'cap-faixa' ? 'cap-usuarios' : 'cap-faixa').value = n;
+  $('cap-res').innerHTML = capResultado({ ...dados.capacidade, usuarios: n });
+});
+ACOES.verCapacidade = () => abrirPainel('capacidade');
+ACOES.copiarCapacidade = () => {
+  const c = dados.capacidade, n = capUsuarios(c), uso = capUso(c, n), linhas = [`Capacidade: ${dados.meta.brand}`, `Usuários simultâneos: ${num(n)}${est.pico ? ' (pico)' : ''}, uso ${CAP_PERFIS[c.perfil].nome.toLowerCase()}, cerca de ${num(uso.cadastrados)} cadastrados`, '',
+    ...Object.keys(CAP_REC).map(k => `${CAP_REC[k][0]}: consumo ${capValor(k, uso[k])}, ${num(uso[k] / c[k] * 100)}% de ${capValor(k, c[k])}. Recomendado: ${capIdealTxt(k, uso)}`), '', 'Escalonamento:',
+    ...capCenarios(c).map(u => { const x = capUso(c, u); return `${num(u)} usuários: ${capIdealTxt('cpu', x)} e ${capIdealTxt('ram', x)}`; }), '', 'Estimativa. Confirme com um teste de carga.'];
+  navigator.clipboard.writeText(linhas.join('\n')).then(() => toast('Resumo copiado'), () => erro('O navegador bloqueou a cópia.'));
+};
 
 /* ============================================================
    RELATÓRIO EM PDF (gerado aqui mesmo, sem biblioteca nem internet)

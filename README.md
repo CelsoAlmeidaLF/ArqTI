@@ -6,7 +6,7 @@ O arquivo já contém o Three.js e as fontes: abre **sem internet** e sem servid
 
 **Abrir o app:** https://celsoalmeidalf.github.io/ArqTI/
 
-Versão 4.2.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
+Versão 4.3.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -50,8 +50,9 @@ Inspecionar, apresentar e editar, sem backend:
 - **Configuração de rede:** na Rede LAN, o lápis lista as redes e os hosts de cada uma.
   - **Rede:** nome, IP da rede (`192.168.10.0`), máscara (`255.255.255.0` ou `24`), gateway, DNS primário e secundário, DHCP e VLAN. Cada rede é um anel do cilindro com cor própria; com mais de 8 hosts, ocupa mais anéis. O gateway da rede principal é o núcleo.
   - **Host:** nome, dispositivo, rede, IP fixo ou DHCP, gateway e DNS próprios (em branco, usa os da rede), a que está ligado, tipo de conexão, MAC e observação. O próximo IP livre vem sugerido.
+- **Capacidade:** calcula processamento, memória, disco e banda conforme os usuários simultâneos. Veja a seção 2.2.
 - **Bancos de dados:** um globo em que cada nó é um banco ou uma tabela. Veja a seção 2.1.
-- **IP na Bolha DNS:** o IP do servidor aparece dentro do núcleo da bolha, abaixo do logo, com os pontos e anéis passando na frente. Para trocar, use **Projeto → IP do servidor**.
+- **IP na Bolha DNS:** o IP do servidor aparece no centro do núcleo da bolha, com os pontos e anéis passando na frente. Para trocar, use **Projeto → IP do servidor**.
 - **Buscar:** procura em todos os modos por nome, IP, DNS, tipo, tabela ou coluna.
 - **Projetos:** lista de projetos salvos, para abrir, criar, duplicar ou excluir. *Exportar todos* gera um backup único. Importar sempre cria projetos novos, sem trocar os que já existem.
 - **PIN:** em **Configurações → PIN e biometria**. Criptografa os projetos no aparelho e trava o app depois do tempo escolhido. Veja a seção 5.
@@ -74,6 +75,26 @@ Inspecionar, apresentar e editar, sem backend:
 - **Quedas:** se o serviço ou o servidor cai, o banco cai junto, e os bancos que dependem das tabelas dele aparecem como afetados.
 
 O SQL foi executado em PostgreSQL 16, MariaDB e SQLite. Para MySQL, SQL Server e Oracle ele não foi executado: confira em um ambiente de teste antes.
+
+### 2.2 Capacidade
+
+Abra pelo medidor na barra de ferramentas ou por **Projeto → Calcular capacidade**. Informe os usuários simultâneos, o tipo de uso e o servidor atual. O app mostra o servidor recomendado, o uso de cada recurso, quantos usuários o servidor aguenta e uma tabela de escalonamento. **Simular pico** dobra os usuários.
+
+As fórmulas são as mesmas da tela Capacidade da VPS, do painel Systekna:
+
+- processamento = 0,15 vCPU + usuários × vCPU por usuário;
+- memória = 1,9 GB + usuários × GB por usuário;
+- disco = 20 GB + cadastrados × MB por cadastro;
+- banda = cadastrados × GB por cadastro ao mês;
+- cadastrados = usuários simultâneos ÷ taxa de uso ao mesmo tempo.
+
+| Tipo de uso | vCPU / usuário | Memória / usuário | Disco / cadastrado | Banda / cadastrado ao mês |
+| :--- | :--- | :--- | :--- | :--- |
+| Leve | 0,008 | 6 MB | 5 MB | 0,35 GB |
+| Moderado | 0,0158 | 10 MB | 20 MB | 0,8 GB |
+| Pesado | 0,03 | 18 MB | 120 MB | 2,5 GB |
+
+A recomendação mantém o uso em até 60%. Acima de 60% é atenção; acima de 85%, crítico. **São estimativas:** os coeficientes não foram calibrados com teste de carga. Os valores ficam salvos em cada projeto, no campo `capacidade`.
 
 ### Tipos de registro DNS
 
