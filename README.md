@@ -6,7 +6,7 @@ O arquivo já contém o Three.js e as fontes: abre **sem internet** e sem servid
 
 **Abrir o app:** https://celsoalmeidalf.github.io/ArqTI/
 
-Versão 4.3.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
+Versão 4.4.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -50,13 +50,14 @@ Inspecionar, apresentar e editar, sem backend:
 - **Configuração de rede:** na Rede LAN, o lápis lista as redes e os hosts de cada uma.
   - **Rede:** nome, IP da rede (`192.168.10.0`), máscara (`255.255.255.0` ou `24`), gateway, DNS primário e secundário, DHCP e VLAN. Cada rede é um anel do cilindro com cor própria; com mais de 8 hosts, ocupa mais anéis. O gateway da rede principal é o núcleo.
   - **Host:** nome, dispositivo, rede, IP fixo ou DHCP, gateway e DNS próprios (em branco, usa os da rede), a que está ligado, tipo de conexão, MAC e observação. O próximo IP livre vem sugerido.
+- **Custo mensal:** soma servidores e outros custos em R$ e US$. Veja a seção 2.4.
 - **Capacidade:** calcula processamento, memória, disco e banda conforme os usuários simultâneos. Veja a seção 2.2.
 - **Bancos de dados:** um globo em que cada nó é um banco ou uma tabela. Veja a seção 2.1.
 - **IP na Bolha DNS:** o IP do servidor aparece no centro do núcleo da bolha, com os pontos e anéis passando na frente. Para trocar, use **Projeto → IP do servidor**.
 - **Buscar:** procura em todos os modos por nome, IP, DNS, tipo, tabela ou coluna.
 - **Projetos:** lista de projetos salvos, para abrir, criar, duplicar ou excluir. *Exportar todos* gera um backup único. Importar sempre cria projetos novos, sem trocar os que já existem.
 - **PIN:** em **Configurações → PIN e biometria**. Criptografa os projetos no aparelho e trava o app depois do tempo escolhido. Veja a seção 5.
-- **Relatórios em PDF:** em **Projeto**, um para cada assunto: *Arquitetura do sistema*, *DNS*, *Arquitetura de rede* e *Bancos de dados*, além do *Completo*. Cada um traz resumo, imagem 3D, tabelas e diagnóstico; os de arquitetura trazem também o impacto de queda. São gerados no próprio aparelho.
+- **Relatórios em PDF:** em **Projeto**, um para cada assunto: *Arquitetura do sistema*, *DNS*, *Arquitetura de rede*, *Bancos de dados* e *Capacidade e custos*, além do *Completo*. Cada um traz resumo, imagem 3D, tabelas e diagnóstico; os de arquitetura trazem também o impacto de queda. São gerados no próprio aparelho.
 - **Projeto:** marca, DNS, IP, gateway, diagnóstico, exportar e importar JSON, salvar imagem e restaurar padrão.
 - **Configurações** (engrenagem ao lado do aviso; no topo no celular, no rodapé no computador): **PIN e biometria**, **Limpar demonstração** (só enquanto houver dados de exemplo), **Instalar o app**, **Aparência**, **Backup** e **Sobre o app**, com nome, descrição e versão.
 - **Primeiro uso:** o app pergunta se você quer explorar a demonstração, começar do zero ou importar um backup.
@@ -95,6 +96,23 @@ As fórmulas são as mesmas da tela Capacidade da VPS, do painel Systekna:
 | Pesado | 0,03 | 18 MB | 120 MB | 2,5 GB |
 
 A recomendação mantém o uso em até 60%. Acima de 60% é atenção; acima de 85%, crítico. **São estimativas:** os coeficientes não foram calibrados com teste de carga. Os valores ficam salvos em cada projeto, no campo `capacidade`.
+
+### 2.3 Capacidade por servidor
+
+1. Na **Rede LAN**, edite o host e informe vCPU, memória e disco.
+2. Na **Arquitetura**, ligue o serviço ao host e informe o consumo: pelos usuários simultâneos ou digitando os valores.
+
+O host ganha uma barra de uso e a cor da situação na cena: verde até 60%, amarelo até 85% e vermelho acima disso. A aba **Capacidade → Servidores** lista todos, do mais cheio ao mais livre, e o diagnóstico avisa quando um passa do limite.
+
+- Cada servidor soma uma vez o consumo do sistema ligado.
+- Serviço em mais de um host divide processamento e memória entre os que estão no ar; o disco se repete em cada um. Em **Simular quedas**, a carga passa para os que sobraram.
+- A conta por usuários já inclui a API e o banco: use em um só serviço de cada sistema.
+
+### 2.4 Custo mensal
+
+Em **Projeto → Custo mensal**. O custo dos servidores vem do cadastro do host; domínio, e-mail e licenças entram como outros custos. Cada valor aparece em R$ e US$.
+
+O dólar é digitado ou vem do botão **Usar a PTAX do Banco Central**. Essa é a única consulta externa do app: só acontece ao tocar no botão e não envia nada do projeto.
 
 ### Tipos de registro DNS
 
@@ -193,6 +211,6 @@ Cada endereço guarda os próprios projetos. Para levar os do arquivo avulso ao 
 ## 7. Requisitos
 
 - Navegador atual com WebGL 2 ou WebGL (Chrome, Edge, Firefox, Brave ou Safari).
-- Nenhuma conexão com a internet.
+- Nenhuma conexão com a internet, exceto se você pedir a PTAX no Custo mensal.
 
 Three.js r160 é distribuído sob a licença MIT.

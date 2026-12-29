@@ -1,5 +1,12 @@
 # Mudanças
 
+## 4.4.0 (29/12/2026)
+
+- **Capacidade por servidor:** cada host recebe vCPU, memória e disco, e cada serviço, o seu consumo. A cena mostra o uso em verde, amarelo ou vermelho, inclusive ao simular quedas.
+- **Custo mensal:** servidores e outros custos em R$ e US$, com dólar digitado ou pela PTAX do Banco Central.
+- **Relatório em PDF** de capacidade e custos, também incluído no completo.
+- Os projetos já salvos abrem sem mudança.
+
 ## 4.3.0 (29/12/2026)
 
 - Novo cálculo de **Capacidade**: quanto mais usuários simultâneos, quanto de processamento, memória, disco e banda é preciso, com servidor recomendado, gráfico, tabela de escalonamento e simulação de pico.

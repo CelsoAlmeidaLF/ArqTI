@@ -76,6 +76,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .no[data-k=top]{--c:var(--accent)} .no[data-k=base],.no[data-k=r1]{--c:var(--blue)} .no[data-k=r2]{--c:light-dark(#7a2fbf,#c9a2ff)} .no[data-k=r3]{--c:light-dark(#a3286b,#ff9ccc)}
 .no[data-k=ip] .q::before{background:var(--c)} .no[data-k=ip] .q svg{color:var(--bg)}
 .no.banco .q{inset:-1px} .no.banco .q::before{background:var(--c)} .no.banco .q svg{width:22px;height:22px;color:var(--bg)}
+.no.folgado{--c:var(--live)} .no.atencao{--c:var(--amber)} .no.critico{--c:var(--danger)}
+.no.carga::after{content:"";position:absolute;left:4px;right:4px;top:-5px;height:5px;border:1px solid var(--c);background:linear-gradient(var(--c),var(--c)) 0 0/var(--p) 100% no-repeat var(--surface)}
 .no.sel{--c:var(--amber);z-index:900!important}
 .no.sel::before{content:"";position:absolute;inset:-7px;--g:linear-gradient(var(--amber),var(--amber));background:var(--g) 0 0/12px 2px,var(--g) 0 0/2px 12px,var(--g) 100% 0/12px 2px,var(--g) 100% 0/2px 12px,var(--g) 0 100%/12px 2px,var(--g) 0 100%/2px 12px,var(--g) 100% 100%/12px 2px,var(--g) 100% 100%/2px 12px;background-repeat:no-repeat;animation:mira .4s var(--ease)}
 @keyframes mira{from{transform:scale(1.9);opacity:0}}
@@ -206,6 +208,7 @@ input[type=range].faixa{width:100%;height:44px;min-height:0;padding:0;border:0;b
 #cap-res{display:grid;gap:22px}
 .cap-ideal{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;padding:14px;border:1px solid var(--live)}
 .cap-ideal b{display:block;font:700 22px/1.2 var(--mono);color:var(--text)} .cap-ideal .m b{font-size:16px} .cap-ideal span{font-size:13px;color:var(--muted)}
+.cap-ideal.cst{grid-template-columns:1fr}
 .cap-m{--c:var(--live);display:grid;gap:6px} .cap-m.atencao{--c:var(--amber)} .cap-m.critico{--c:var(--danger)}
 .cap-m p{display:flex;justify-content:space-between;gap:10px;font-size:14px} .cap-m p b{font-family:var(--mono);color:var(--c)} .cap-m small{font:400 13px/1.35 var(--mono);color:var(--muted)}
 .cap-b{height:8px;background:var(--surface-2)} .cap-b i{display:block;height:100%;background:var(--c)}
@@ -325,8 +328,8 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.3.0', data: '29/12/2026',
-  descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade do servidor.'
+  nome: 'ArqTI', versao: '4.4.0', data: '29/12/2026',
+  descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
 const MODOS = ['arch', 'dns', 'lan', 'bd'];
@@ -359,6 +362,22 @@ function sanearCap(b) {
   for (const k in CAP_OPCOES) if (CAP_OPCOES[k].includes(b?.[k])) r[k] = b[k];
   return r;
 }
+/* Servidores e custos: configuração de cada host, consumo de cada serviço e valores por mês. */
+const ESPEC = { cpu: ['vcpu', 1024], ram: ['ram', 8192], disco: ['disco', 1000000] }, CUSTO_MAX = 10000000;
+const MOEDAS = [['BRL', 'R$ (real)'], ['USD', 'US$ (dólar)']];
+const CARGAS = [['', 'Não calcular'], ['usuarios', 'Pelos usuários simultâneos'], ['valores', 'Informar os valores']];
+const numOk = (v, max) => typeof v === 'number' && v > 0 && v <= max ? v : 0;
+/** Lê número digitado à brasileira: 1.234,56, 0,5 ou 0.5. Vazio vale 0; texto inválido vale NaN. */
+function lerNum(v) {
+  v = String(v ?? '').trim(); if (!v) return 0;
+  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, '');
+  return /^\d+(\.\d+)?$/.test(v) ? +v : NaN;
+}
+const numCampo = v => v ? String(v).replace('.', ',') : '';
+const sanearCarga = c => ({ tipo: CARGAS.some(x => x[0] === c?.tipo) ? c.tipo : '', usuarios: Number.isInteger(c?.usuarios) && c.usuarios > 0 && c.usuarios <= CAP_MAX ? c.usuarios : 0, perfil: Object.hasOwn(CAP_PERFIS, c?.perfil) ? c.perfil : 'moderado', cpu: numOk(c?.cpu, 1024), ram: numOk(c?.ram, 8192), disco: numOk(c?.disco, 1000000) });
+const sanearCustos = l => (Array.isArray(l) ? l : []).slice(0, 200).filter(c => numOk(c?.valor, CUSTO_MAX)).map(c => ({ id: txt(c.id, 60) || novoId('cst'), nome: txt(c.nome, 60) || 'Sem nome', valor: c.valor, moeda: c.moeda === 'USD' ? 'USD' : 'BRL' }));
+const sanearCambio = c => ({ valor: numOk(c?.valor, 1000), data: /^\d{4}-\d{2}-\d{2}$/.test(c?.data) ? c.data : '' });
+
 /** Quanto a demanda consome: vCPU, GB de memória, GB de disco e TB de banda por mês. */
 function capUso(c, usuarios = c.usuarios) {
   const p = CAP_PERFIS[c.perfil], cadastrados = Math.round(usuarios / (c.taxa / 100));
@@ -643,7 +662,7 @@ function sanearRedes(lista, gateway) {
 /** Aceita dados salvos ou importados e devolve só o que é válido. */
 function sanear(bruto) {
   const pn = nosPadrao(), pl = ligacoesPadrao();
-  const r = { meta: { ...META_PADRAO }, nodes: {}, links: {}, redes: [], bancos: [], capacidade: sanearCap(bruto?.capacidade) };
+  const r = { meta: { ...META_PADRAO }, nodes: {}, links: {}, redes: [], bancos: [], capacidade: sanearCap(bruto?.capacidade), custos: sanearCustos(bruto?.custos), cambio: sanearCambio(bruto?.cambio) };
   for (const k in META_PADRAO) if (bruto?.meta?.[k]) r.meta[k] = txt(bruto.meta[k]);
   r.redes = sanearRedes(bruto?.redes, r.meta.lanGateway);
   for (const m of ['arch', 'dns', 'lan']) {
@@ -666,10 +685,11 @@ function sanear(bruto) {
           id: txt(n.id, 60), label: nome || end || 'Sem nome', nome, ip: end, disp, layer, icon: DISP[disp][1],
           rede: r.redes.some(x => x.id === n.rede) ? n.rede : r.redes[0].id, atrib: ['fixo', 'dhcp'].includes(n.atrib) ? n.atrib : '',
           gateway: ip(n.gateway), dns1: ip(n.dns1), dns2: ip(n.dns2), mac: macLimpo(n.mac || '') || '',
+          vcpu: numOk(n.vcpu, ESPEC.cpu[1]), ram: numOk(n.ram, ESPEC.ram[1]), disco: numOk(n.disco, ESPEC.disco[1]), custo: numOk(n.custo, CUSTO_MAX), moeda: n.moeda === 'USD' ? 'USD' : 'BRL',
           sub: antigo && (/^(Anel (Superior|Inferior)|Host|Personalizado)$/.test(n.sub) || ipv4(n.sub)) ? '' : txt(n.sub)
         };
       }
-      return { id: txt(n.id, 60), label: txt(n.label) || 'Sem nome', sub, layer, ...reg, ...(m === 'arch' && { portas: lerPortas(n.portas).filter(portaValida).slice(0, 20).join(', '), hosts: Array.isArray(n.hosts) ? [...new Set(n.hosts.map(String))] : [] }), icon: ICONS[n.icon] ? n.icon : 'server', ...(n.targetArch && { targetArch: txt(n.targetArch, 60) }) };
+      return { id: txt(n.id, 60), label: txt(n.label) || 'Sem nome', sub, layer, ...reg, ...(m === 'arch' && { portas: lerPortas(n.portas).filter(portaValida).slice(0, 20).join(', '), hosts: Array.isArray(n.hosts) ? [...new Set(n.hosts.map(String))] : [], carga: sanearCarga(n.carga) }), icon: ICONS[n.icon] ? n.icon : 'server', ...(n.targetArch && { targetArch: txt(n.targetArch, 60) }) };
     });
     // DNS e LAN sempre precisam do nó central (IP do servidor / gateway).
     if (!temCentro) {
@@ -774,7 +794,7 @@ function mostrarProjeto(id, d, msg) {
   if (msg) toast(msg);
 }
 /** Projeto de demonstração: o do primeiro uso ou qualquer um ainda igual ao original. */
-const assinatura = (d, bd = d.nodes.bd?.length || d.bancos?.length) => JSON.stringify([d.nodes.arch, d.nodes.dns, d.nodes.lan, d.links.arch, d.links.dns, d.links.lan, d.redes, d.capacidade, ...(bd ? [d.nodes.bd, d.links.bd, d.bancos] : [])]);
+const assinatura = (d, bd = d.nodes.bd?.length || d.bancos?.length) => JSON.stringify([d.nodes.arch, d.nodes.dns, d.nodes.lan, d.links.arch, d.links.dns, d.links.lan, d.redes, d.capacidade, d.custos, ...(bd ? [d.nodes.bd, d.links.bd, d.bancos] : [])]);
 function demos() {
   const pd = sanear({}), o = [assinatura(pd), assinatura(pd, false)];       // com e sem os bancos, que chegaram na versão 4
   return lerIndice().lista.filter(p => { const d = p.id === projId ? dados : ler(KEYS.projeto + p.id); return d?.nodes && (p.demo || o.includes(assinatura(sanear(d)))); })
@@ -812,6 +832,25 @@ const QTD = { arch: ['serviço', 'serviços'], dns: ['DNS', 'DNS'], lan: ['host'
 const itensDe = (f, m) => m === 'bd' ? dados.bancos.filter(b => tabelasDe(b.id).some(t => f.bd.has(t.id))).map(b => ({ id: tabelasDe(b.id)[0].id, label: b.nome, icon: 'db' })) : [...f[m]].map(i => no(i, m));
 const totalDe = f => MODOS.reduce((t, m) => t + itensDe(f, m).length, 0);
 const textoAfetados = (f, max = 6) => MODOS.filter(m => f[m].size).map(m => { const l = itensDe(f, m).map(n => n.label); return `${l.length} ${QTD[m][l.length > 1 ? 1 : 0]} (${l.slice(0, max).join(', ')}${l.length > max ? ` e mais ${l.length - max}` : ''})`; }).join('; ');
+/** Consumo de um serviço, ou null quando não foi informado. */
+function consumoServ(n) {
+  const c = n.carga;
+  if (c.tipo === 'usuarios' && c.usuarios) { const p = CAP_PERFIS[c.perfil]; return { cpu: c.usuarios * p.cpu, ram: c.usuarios * p.ram, disco: Math.round(c.usuarios / (dados.capacidade.taxa / 100)) * p.disco / 1000 }; }
+  return c.tipo === 'valores' && (c.cpu || c.ram || c.disco) ? { cpu: c.cpu, ram: c.ram, disco: c.disco } : null;
+}
+/** Uso de um host com configuração informada. Serviço em vários hosts divide CPU e memória entre os que estão no ar; o disco se repete em cada um. */
+function cargaHost(h, f = { lan: new Set(), arch: new Set() }) {
+  if (h.layer !== 'host' || !(h.vcpu || h.ram || h.disco) || f.lan.has(h.id)) return null;
+  const uso = { cpu: CAP_BASE.cpu, ram: CAP_BASE.ram, disco: CAP_BASE.disco };
+  for (const x of servicosDoHost(h.id)) {
+    const c = !f.arch.has(x.id) && consumoServ(x); if (!c) continue;
+    const vivos = x.hosts.filter(id => !f.lan.has(id)).length || 1;
+    uso.cpu += c.cpu / vivos; uso.ram += c.ram / vivos; uso.disco += c.disco;
+  }
+  const pct = {}; for (const k in ESPEC) if (h[ESPEC[k][0]]) pct[k] = uso[k] / h[ESPEC[k][0]] * 100;
+  const [pior, max] = Object.entries(pct).sort((a, b) => b[1] - a[1])[0];
+  return { uso, pct, pior, max, estado: capEstado(max) };
+}
 const chaveDe = (id, m = est.modo) => `${m}|${id}`;
 const hostsDoServico = x => (x?.hosts || []).map(id => no(id, 'lan')).filter(Boolean);
 const servicosDoHost = id => dados.nodes.arch.filter(x => x.hosts.includes(id));
@@ -905,6 +944,8 @@ function diagnostico() {
     if (d.vlan && dados.redes.slice(0, i).some(x => x.vlan === d.vlan)) dn('aviso', `a VLAN ${d.vlan} já é usada por outra rede`);
     for (const n of hostsDe(d.id)) {
       const x = ipNum(n.ip), ini = ipNum(d.dhcpIni), fim = ipNum(d.dhcpFim);
+      const cg = cargaHost(n);
+      if (cg && cg.max > CAP_FOLGA) add(cg.max > CAP_CRITICO ? 'aviso' : 'info', 'lan', n.id, `${n.label}: ${CAP_REC[cg.pior][0].toLowerCase()} em ${num(cg.max)}% da capacidade`);
       if (!n.ip) { if (n.atrib !== 'dhcp') add('aviso', 'lan', n.id, `${n.label} não tem IP`); continue; }
       if (!naFaixa(n.ip, f)) add('aviso', 'lan', n.id, `${n.label}: o IP ${n.ip} está fora de ${f.texto}`);
       if (n.ip === d.gateway) add('aviso', 'lan', n.id, `${n.label} usa o mesmo IP do gateway`);
@@ -1268,6 +1309,17 @@ function marcar() {
     o.el.setAttribute('aria-pressed', id === s);
     o.apagado = q ? !af.has(id) && id !== s : s && !viz.has(id);
   }
+  if (est.modo === 'lan') {
+    const f = propagar(est.quedas);
+    for (const id in w.nos) {
+      const o = w.nos[id], cg = cargaHost(o.n, f), peq = o.t.querySelector('small');
+      for (const c of ['folgado', 'atencao', 'critico']) o.el.classList.toggle(c, cg?.estado[0] === c);
+      if (q && cg && cg.max > CAP_FOLGA) o.apagado = false;      // quem recebe a carga de um servidor caído continua em destaque
+      o.el.classList.toggle('carga', !!cg); o.el.style.setProperty('--p', Math.min(100, cg?.max || 0) + '%');
+      o.sub0 ??= o.sub; o.sub = o.sub0 + (cg ? ` · ${num(cg.max)}%` : '');
+      if (peq && peq.textContent !== o.sub) { peq.textContent = o.sub; o.w = o.t.offsetWidth; }
+    }
+  }
   const muitas = s && ligs.filter(l => l.label && toca(l)).length > 7;
   for (const L of w.lig) {
     const { from, to, label } = L.l, lig = s && toca(L.l);
@@ -1560,10 +1612,11 @@ function formDns() {
 
 /* ---------- formulários da rede ---------- */
 const campoDe = (at, r) => (k, rot, ex, extra = '') => `<label class="campo">${rot}<input id="${at}-${k}" data-${at}="${k}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(ex)}" value="${esc(r[k])}" ${extra}></label>`;
+const DEC = 'inputmode="decimal" maxlength="14"';
 const NUM = 'data-ip="1" inputmode="decimal" maxlength="40"';     // teclado numérico; a máscara tem campo próprio
 function rascunhoHost(n, rede = dados.redes[0]) {
-  if (n) return { ...n, ligado: ligLan(n.id)?.to || '', conexao: ligLan(n.id)?.label || 'LAN', atrib: n.atrib || 'fixo' };
-  return { id: null, nome: '', disp: 'pc', rede: rede.id, ip: ipLivre(rede), atrib: 'fixo', gateway: '', dns1: '', dns2: '', mac: '', sub: '', ligado: centro('lan').id, conexao: 'Cabo' };
+  if (n) return { ...n, ...Object.fromEntries(['vcpu', 'ram', 'disco', 'custo'].map(k => [k, numCampo(n[k])])), ligado: ligLan(n.id)?.to || '', conexao: ligLan(n.id)?.label || 'LAN', atrib: n.atrib || 'fixo' };
+  return { id: null, nome: '', disp: 'pc', rede: rede.id, ip: ipLivre(rede), atrib: 'fixo', gateway: '', dns1: '', dns2: '', mac: '', sub: '', vcpu: '', ram: '', disco: '', custo: '', moeda: 'BRL', ligado: centro('lan').id, conexao: 'Cabo' };
 }
 function formHost() {
   const r = est.host, d = redeDe(r), f = faixa(d.cidr), c = campoDe('h', r), da = v => v ? `Da rede: ${v}` : 'Não informado na rede';
@@ -1576,6 +1629,8 @@ function formHost() {
       ${c('gateway', 'IP do gateway', da(d.gateway), NUM)}${c('dns1', 'DNS primário', da(d.dns1), NUM)}${c('dns2', 'DNS secundário', da(d.dns2), NUM)}</section>
     <section><h3>Ligação</h3>${sel('ligado', 'Ligado a', [[centro('lan').id, `Gateway (${dados.meta.lanGateway})`], ...dados.nodes.lan.filter(n => n.layer === 'host' && n.id !== r.id).map(n => [n.id, n.nome && n.ip ? `${n.nome} (${n.ip})` : n.label])])}
       ${sel('conexao', 'Conexão', CONEXOES)}${c('mac', 'Endereço MAC (opcional)', 'Ex.: 3C:52:82:1A:0B:7F', 'maxlength="17"')}${c('sub', 'Observação (opcional)', 'Ex.: sala 2, porta 14 do switch', 'maxlength="120"')}</section>
+    <section><h3>Capacidade e custo (opcional)</h3><div class="par">${c('vcpu', 'vCPU', 'Ex.: 4', DEC)}${c('ram', 'Memória em GB', 'Ex.: 8', DEC)}${c('disco', 'Disco em GB', 'Ex.: 80', DEC)}</div>
+      <div class="par">${c('custo', 'Custo por mês', 'Ex.: 59,90', DEC)}${sel('moeda', 'Moeda', MOEDAS)}</div></section>
     <p class="erro" id="h-erro" role="alert"></p>
     ${r.id ? '<div class="par"><button class="bt p" data-a="salvarHost">Salvar</button><button class="bt r" data-a="excluir">Excluir host</button></div>' : '<div class="par"><button class="bt" data-a="listaLan">Cancelar</button><button class="bt p" data-a="salvarHost">Cadastrar</button></div>'}`;
 }
@@ -1673,10 +1728,12 @@ const VISTAS = {
         if (host && n.sub) li.push(['Observação', n.sub]);
         h += `<dl>${li.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`;
       }
+      if (host) h += blocoCarga(n);
       if (alvoN) h += `<button class="bt p" data-a="cilindro">Abrir ${esc(alvoN.label)} no cilindro</button>`;
       if (est.modo === 'arch' || host) h += blocoBancos(n, est.modo);
       const caiu = est.quedas.includes(chaveDe(n.id)), tot = totalDe(af);
       if (est.modo === 'arch' && n.portas) h += `<dl><dt>Portas</dt><dd>${esc(n.portas)}</dd></dl>`;
+      if (est.modo === 'arch') { const c = consumoServ(n); if (c) h += `<dl><dt>Consumo</dt><dd>${consumoTxt(c)}</dd></dl>`; }
       h += `<div class="impacto${caiu ? ' on' : ''}">${chave('queda', 'Simular queda', caiu)}<p class="nota">${tot ? `Se cair, afeta ${esc(textoAfetados(af))}.` : 'Nada mais depende deste.'}</p>${est.quedas.length ? '<button class="bt" data-a="verQuedas">Ver toda a simulação</button>' : ''}</div>`;
       const livre = (l, ja) => l.filter(x => !ja.includes(x));
       if (est.modo === 'arch') {
@@ -1718,6 +1775,7 @@ const VISTAS = {
         <label class="campo">Portas (opcional)<input id="n-portas" data-n="portas" inputmode="decimal" maxlength="120" autocomplete="off" placeholder="Ex.: 8081 ou 80, 443" value="${esc(n.portas)}"></label>
         <label class="campo">Ícone<select id="n-icon" data-n="icon">${opcoes(Object.entries(NOMES_ICONE), n.icon)}</select></label>
         ${!nucleo && CFG[est.modo].camadas.length > 1 ? `<div class="campo">Camada${seg(CFG[est.modo].camadas, n.layer, 'camada')}</div>` : ''}</section>
+        ${est.modo === 'arch' ? formCarga(n) : ''}
         <section><h3>Ligações de saída</h3>${s.map(l => `<div class="lig"><select id="l-${esc(l.id)}-to" data-l="${esc(l.id)}" data-k="to" aria-label="Destino">${opcoes(outros, l.to)}</select><span class="campo"><input id="l-${esc(l.id)}-label" data-l="${esc(l.id)}" data-k="label" maxlength="40" aria-label="Protocolo" placeholder="Protocolo" value="${esc(l.label)}"></span><input type="color" id="l-${esc(l.id)}-color" data-l="${esc(l.id)}" data-k="color" aria-label="Cor" value="${esc(l.color)}"><button class="bt r" data-a="desligar" data-v="${esc(l.id)}" aria-label="Remover ligação">${svg('x')}</button></div>`).join('') || '<p class="nota">Este nó ainda não aponta para nenhum outro.</p>'}
         <button class="bt" data-a="ligar"${outros.length ? '' : ' disabled'}>Adicionar ligação</button></section>
         <div class="par"><button class="bt p" data-a="novo">Criar nó</button><button class="bt r" data-a="excluir"${nucleo ? ' disabled' : ''}>Excluir nó</button></div>
@@ -1782,9 +1840,9 @@ const VISTAS = {
   },
   projeto() {
     const d = diagnostico(), c = (k, n) => `<label class="campo">${n}<input id="m-${k}" data-m="${k}" ${['ip', 'lanGateway'].includes(k) ? NUM : 'maxlength="120"'} value="${esc(dados.meta[k])}"></label>`;
-    return ['Projeto', 'Dados e arquivos · versão ' + APP.versao, `<section>${c('brand', 'Marca')}${c('dns', 'DNS principal')}${c('ip', 'IP do servidor')}${c('lanGateway', 'Gateway LAN')}<button class="bt" data-a="listaDns">Configurar DNS</button><button class="bt" data-a="listaLan">Configurar rede</button><button class="bt" data-a="listaBd">Modelar bancos de dados</button><button class="bt" data-a="verQuedas">Simular quedas</button><button class="bt" data-a="verCapacidade">Calcular capacidade</button></section>
+    return ['Projeto', 'Dados e arquivos · versão ' + APP.versao, `<section>${c('brand', 'Marca')}${c('dns', 'DNS principal')}${c('ip', 'IP do servidor')}${c('lanGateway', 'Gateway LAN')}<button class="bt" data-a="listaDns">Configurar DNS</button><button class="bt" data-a="listaLan">Configurar rede</button><button class="bt" data-a="listaBd">Modelar bancos de dados</button><button class="bt" data-a="verQuedas">Simular quedas</button><button class="bt" data-a="verCapacidade">Calcular capacidade</button><button class="bt" data-a="verCustos">Custo mensal</button></section>
       <section id="s-diag"><h3>Diagnóstico</h3>${d.length ? `<ul class="lista">${d.map(x => `<li class="${x.tipo}"><button data-a="ir" data-m="${x.modo}" data-v="${esc(x.id)}">${svg(x.tipo === 'aviso' ? 'alerta' : 'info')}<span>${esc(x.texto)}</span></button></li>`).join('')}</ul>` : '<p class="nota">Nenhum problema encontrado.</p>'}</section>
-      <section><h3>Relatórios em PDF</h3><button class="bt p" data-a="relatorio" data-v="arch">Arquitetura do sistema</button><button class="bt p" data-a="relatorio" data-v="dns">DNS</button><button class="bt p" data-a="relatorio" data-v="lan">Arquitetura de rede</button><button class="bt p" data-a="relatorio" data-v="bd">Bancos de dados</button><button class="bt" data-a="relatorio" data-v="tudo">Completo, com todos</button></section>
+      <section><h3>Relatórios em PDF</h3><button class="bt p" data-a="relatorio" data-v="arch">Arquitetura do sistema</button><button class="bt p" data-a="relatorio" data-v="dns">DNS</button><button class="bt p" data-a="relatorio" data-v="lan">Arquitetura de rede</button><button class="bt p" data-a="relatorio" data-v="bd">Bancos de dados</button><button class="bt p" data-a="relatorio" data-v="cap">Capacidade e custos</button><button class="bt" data-a="relatorio" data-v="tudo">Completo, com todos</button></section>
       <section><h3>Arquivos</h3><div class="par"><button class="bt" data-a="exportar">Exportar JSON</button><button class="bt" data-a="importar">Importar JSON</button><button class="bt" data-a="imagem">Salvar imagem</button><button class="bt" data-a="copiar">Copiar JSON</button></div><p class="erro" id="p-erro" role="alert"></p></section>
       <section><h3>Topologia original</h3>${est.confirma ? '<p class="nota">Isso troca os dados deste projeto pelos originais da Systekna.</p><div class="par"><button class="bt" data-a="nao">Cancelar</button><button class="bt r" data-a="restaurar">Restaurar</button></div>' : '<button class="bt r" data-a="pedir">Restaurar padrão</button>'}</section>`];
   }
@@ -1943,11 +2001,13 @@ const ACOES = {
     if (v('gateway') && f && !naFaixa(v('gateway'), f)) return falha('gateway', `O gateway precisa estar em ${f.texto}.`);
     if (v('mac') && !mac) return falha('mac', 'O MAC tem 12 dígitos, como 3C:52:82:1A:0B:7F.');
     for (let x = r.ligado, i = 0; x && r.id && i < 200; x = ligLan(x)?.to, i++) if (x === r.id) return falha('ligado', 'Essa ligação forma um laço: o outro host já depende deste.');
+    const nums = {};
+    for (const [k, max] of [...Object.values(ESPEC), ['custo', CUSTO_MAX]]) { nums[k] = lerNum(r[k]); if (!(nums[k] >= 0 && nums[k] <= max)) return falha(k, `Digite um número de 0 a ${num(max)}, como 8 ou 59,90.`); }
     const id = r.id || novoId('lan');
     editar(() => {
       let n = no(id, 'lan');
       if (!n) dados.nodes.lan.push(n = { id, layer: 'host' });
-      Object.assign(n, { nome: v('nome'), ip: ip || '', disp: r.disp, rede: d.id, atrib: r.atrib, gateway: v('gateway') === d.gateway ? '' : v('gateway'), dns1: v('dns1'), dns2: v('dns2'), mac: mac || '', sub: v('sub') });
+      Object.assign(n, { nome: v('nome'), ip: ip || '', disp: r.disp, rede: d.id, atrib: r.atrib, gateway: v('gateway') === d.gateway ? '' : v('gateway'), dns1: v('dns1'), dns2: v('dns2'), mac: mac || '', sub: v('sub'), ...nums, moeda: r.moeda });
       const l = ligLan(id), para = no(r.ligado, 'lan') ? r.ligado : centro('lan').id;
       if (l) Object.assign(l, { to: para, label: r.conexao }); else dados.links.lan.push({ id: novoId('lnk'), from: id, to: para, label: r.conexao, color: '#64748b' });
     }, r.id ? 'Host atualizado' : 'Host cadastrado');
@@ -2098,6 +2158,8 @@ function aoMudarCampo(t) {
   const d = t.dataset; let v = t.value.trim();
   if (d.u) { ui[d.u] = v; salvarUi(); toast('Configuração salva'); }
   else if (d.cap) mudarCap(d.cap, v);
+  else if (d.cg) mudarCarga(d.cg, v);
+  else if (d.cb) mudarCambio(v);
   else if (d.lv) { if (v) ACOES.vincular(d.lv, v); }
   else if (d.c === 'queda') { const k = chaveDe(est.sel); est.quedas = t.checked ? [...est.quedas, k] : est.quedas.filter(x => x !== k); marcar(); pintarTudo(); }
   else if (d.c) {
@@ -2199,6 +2261,7 @@ function capGrafico(c) {
     <text x="34" y="146">0</text><text x="314" y="146" text-anchor="end">${num(max)} usuários</text></svg>
     <div class="cap-leg"><span><i style="background:var(--live)"></i>Processamento</span><span><i style="background:var(--blue)"></i>Memória</span><span>Tracejado: ${CAP_FOLGA}% e ${CAP_CRITICO}%</span></div>`;
 }
+const capBarra = (k, uso, total) => { const p = uso / total * 100, [cl, nome] = capEstado(p); return `<div class="cap-m ${cl}"><p><span>${CAP_REC[k][0]}</span><b>${num(p)}% · ${nome}</b></p><div class="cap-b"><i style="width:${Math.min(100, p).toFixed(1)}%"></i></div><small>${capValor(k, uso)} de ${capValor(k, total)}</small></div>`; };
 /** Parte do painel que muda enquanto o controle de usuários é arrastado. */
 function capResultado(c) {
   const n = capUsuarios(c), uso = capUso(c, n), grande = Object.keys(CAP_OPCOES).some(k => !capIdeal(k, uso));
@@ -2206,14 +2269,16 @@ function capResultado(c) {
   return `<section><h3>Servidor recomendado para ${num(n)} ${n === 1 ? 'usuário' : 'usuários'}${est.pico ? ' (pico)' : ''}</h3>
       <div class="cap-ideal">${Object.keys(CAP_REC).map((k, i) => `<div class="${i > 1 ? 'm' : ''}"><span>${CAP_REC[k][0]}</span><b>${capIdealTxt(k, uso)}</b></div>`).join('')}</div>
       <p class="nota">${grande ? 'A demanda passa da maior opção. Divida a carga entre mais servidores.' : `Menor opção que mantém o uso em até ${CAP_FOLGA}%, com folga para picos.`} Cerca de ${num(uso.cadastrados)} usuários cadastrados.</p></section>
-    <section><h3>Uso do servidor atual</h3>${Object.keys(CAP_REC).map(k => { const p = uso[k] / c[k] * 100, [cl, nome] = capEstado(p); return `<div class="cap-m ${cl}"><p><span>${CAP_REC[k][0]}</span><b>${num(p)}% · ${nome}</b></p><div class="cap-b"><i style="width:${Math.min(100, p).toFixed(1)}%"></i></div><small>${capValor(k, uso[k])} de ${capValor(k, c[k])}</small></div>`; }).join('')}
+    <section><h3>Uso do servidor atual</h3>${Object.keys(CAP_REC).map(k => capBarra(k, uso[k], c[k])).join('')}
       <p class="nota">${menor[1] ? `Aguenta até <b>${num(menor[1])}</b> usuários simultâneos antes de ficar crítico.` : 'Este servidor já fica crítico só com o sistema ligado.'} Quem limita primeiro: ${CAP_REC[menor[0]][0].toLowerCase()}.</p></section>
     <section><h3>Uso conforme os usuários</h3>${capGrafico(c)}</section>
     <section><h3>Escalonamento</h3><table class="cap-t"><thead><tr><th scope="col">Usuários</th><th scope="col">Consumo</th><th scope="col">Recomendado</th></tr></thead><tbody>${capCenarios(c).map(u => { const x = capUso(c, u); return `<tr class="${u === n ? 'on' : ''}"><td>${num(u)}</td><td>${num(x.cpu, 1)} vCPU<br>${num(x.ram, 1)} GB</td><td>${capIdealTxt('cpu', x)}<br>${capIdealTxt('ram', x)}</td></tr>`; }).join('')}</tbody></table></section>`;
 }
 VISTAS.capacidade = () => {
   const c = dados.capacidade, sel = (k, n, l) => `<label class="campo">${n}<select id="cap-${k}" data-cap="${k}">${opcoes(l.map(([v, t]) => [String(v), t]), String(c[k]))}</select></label>`;
-  return ['Capacidade', 'Usuários × processamento e memória', `<section>
+  const abas = seg([['usuarios', 'Por usuários'], ['servidores', 'Servidores']], est.abaCap || 'usuarios', 'abaCap');
+  if (est.abaCap === 'servidores') return ['Capacidade', 'Uso de cada servidor', abas + vistaServidores()];
+  return ['Capacidade', 'Usuários × processamento e memória', `${abas}<section>
       <label class="campo">Usuários simultâneos<input id="cap-usuarios" data-cap="usuarios" type="number" inputmode="numeric" min="1" max="${CAP_MAX}" step="1" value="${c.usuarios}"></label>
       <input id="cap-faixa" class="faixa" data-cap="usuarios" type="range" min="10" max="1000" step="10" value="${c.usuarios}" aria-label="Usuários simultâneos, de 10 a 1.000">
       ${sel('perfil', 'Tipo de uso', Object.entries(CAP_PERFIS).map(([k, p]) => [k, `${p.nome}: ${p.ex}`]))}
@@ -2238,6 +2303,83 @@ $('painel').addEventListener('input', e => {
   $('cap-res').innerHTML = capResultado({ ...dados.capacidade, usuarios: n });
 });
 ACOES.verCapacidade = () => abrirPainel('capacidade');
+ACOES.abaCap = v => { est.abaCap = v; pintarPainel(); $('p-corpo').scrollTop = 0; };
+
+/* ---------- capacidade por servidor ---------- */
+const consumoTxt = c => ['cpu', 'ram', 'disco'].filter(k => c[k]).map(k => capValor(k, c[k])).join(', ');
+const especTxt = h => ['cpu', 'ram', 'disco'].filter(k => h[ESPEC[k][0]]).map(k => capValor(k, h[ESPEC[k][0]])).join(', ');
+function blocoCarga(h) {
+  const cg = cargaHost(h, propagar(est.quedas)), tem = h.vcpu || h.ram || h.disco;
+  return `<section><h3>Capacidade e custo</h3>${cg ? Object.keys(cg.pct).map(k => capBarra(k, cg.uso[k], h[ESPEC[k][0]])).join('') : `<p class="nota">${tem ? 'Este servidor está fora do ar na simulação.' : 'Informe vCPU, memória e disco para ver o uso deste servidor na cena.'}</p>`}${h.custo ? `<dl><dt>Custo por mês</dt><dd>${dinheiro(h.custo, h.moeda)}</dd></dl>` : ''}<button class="bt" data-a="editarHost" data-v="${esc(h.id)}">${tem ? 'Alterar' : 'Informar'} capacidade e custo</button></section>`;
+}
+function formCarga(n) {
+  const c = n.carga, inp = (k, rot, ex, v, x) => `<label class="campo">${rot}<input id="cg-${k}" data-cg="${k}" autocomplete="off" placeholder="${ex}" value="${v}" ${x}></label>`;
+  return `<section><h3>Consumo no servidor</h3><label class="campo">Como calcular<select id="cg-tipo" data-cg="tipo">${opcoes(CARGAS, c.tipo)}</select></label>
+    ${c.tipo === 'usuarios' ? `${inp('usuarios', 'Usuários simultâneos', 'Ex.: 100', c.usuarios || '', 'inputmode="numeric" maxlength="7"')}<label class="campo">Tipo de uso<select id="cg-perfil" data-cg="perfil">${opcoes(Object.entries(CAP_PERFIS).map(([k, p]) => [k, `${p.nome}: ${p.ex}`]), c.perfil)}</select></label><p class="nota">Esta conta já inclui a API e o banco do sistema. Use em um só serviço de cada sistema, para não somar os mesmos usuários duas vezes.</p>` : ''}
+    ${c.tipo === 'valores' ? `<div class="par">${inp('cpu', 'vCPU', 'Ex.: 0,5', numCampo(c.cpu), DEC)}${inp('ram', 'Memória em GB', 'Ex.: 1', numCampo(c.ram), DEC)}${inp('disco', 'Disco em GB', 'Ex.: 20', numCampo(c.disco), DEC)}</div>` : ''}</section>`;
+}
+function mudarCarga(k, v) {
+  const lim = { usuarios: CAP_MAX, cpu: ESPEC.cpu[1], ram: ESPEC.ram[1], disco: ESPEC.disco[1] }[k], n = lim ? lerNum(v) : v;
+  if (lim && !(n >= 0 && n <= lim && (k !== 'usuarios' || Number.isInteger(n)))) { toast(`Digite um número de 0 a ${num(lim)}`); return pintarPainel(); }
+  editar(() => { no(est.sel, 'arch').carga[k] = n; }, 'Consumo atualizado');
+}
+const hostsLan = () => dados.nodes.lan.filter(n => n.layer === 'host');
+function vistaServidores() {
+  const f = propagar(est.quedas), l = hostsLan().map(h => [h, cargaHost(h, f)]), com = l.filter(x => x[1]).sort((a, b) => b[1].max - a[1].max);
+  const sem = l.filter(([h, c]) => !c && !(h.vcpu || h.ram || h.disco) && servicosDoHost(h.id).length), soltos = dados.nodes.arch.filter(n => consumoServ(n) && !n.hosts.length), calados = dados.nodes.arch.filter(n => n.hosts.length && !consumoServ(n));
+  const linha = (n, m, a, d) => `<li><button data-a="${a}" data-m="${m}" data-v="${esc(n.id)}">${svg(n.icon)}<span>${esc(m === 'lan' ? nomeHost(n) : n.label)}</span><em>${esc(d)}</em></button></li>`;
+  return `${com.length ? com.map(([h, c]) => `<section><div class="gr"><h3>${esc(h.nome || h.label)}<small>${esc(servicosDoHost(h.id).map(x => x.label).join(', ') || 'Nenhum serviço')}</small></h3><button class="bt" data-a="ir" data-m="lan" data-v="${esc(h.id)}">Abrir</button></div>${Object.keys(c.pct).map(k => capBarra(k, c.uso[k], h[ESPEC[k][0]])).join('')}</section>`).join('') : `<section><p class="nota">Nenhum servidor com capacidade informada.</p><p class="nota">1. Na Rede LAN, edite um host e informe vCPU, memória e disco.<br>2. Na Arquitetura, ligue o serviço ao host e informe o consumo dele.</p><button class="bt p" data-a="listaLan">Abrir a rede</button></section>`}
+    ${sem.length ? `<section><h3>Falta informar a capacidade</h3><ul class="lista">${sem.map(([h]) => linha(h, 'lan', 'editarHostCap', 'Informar')).join('')}</ul></section>` : ''}
+    ${com.length && calados.length ? `<section><h3>Serviços sem consumo informado</h3><p class="nota">Eles não entram na conta.</p><ul class="lista">${calados.map(n => linha(n, 'arch', 'ir', '')).join('')}</ul></section>` : ''}
+    ${soltos.length ? `<section><h3>Serviços sem servidor</h3><ul class="lista">${soltos.map(n => linha(n, 'arch', 'ir', consumoTxt(consumoServ(n)))).join('')}</ul></section>` : ''}
+    ${com.length ? `<p class="nota">Cada servidor já soma ${num(CAP_BASE.cpu, 2)} vCPU, ${num(CAP_BASE.ram, 1)} GB de memória e ${CAP_BASE.disco} GB de disco do sistema. Serviço em mais de um servidor divide a carga entre os que estão no ar. São estimativas.</p>` : ''}
+    <section><button class="bt" data-a="verCustos">Custo mensal</button><button class="bt" data-a="relatorio" data-v="cap">Relatório em PDF</button></section>`;
+}
+ACOES.editarHostCap = v => { if (est.modo !== 'lan') irModo('lan'); ACOES.editarHost(v); };
+
+/* ---------- custo mensal ---------- */
+const moeda = (v, m) => v.toLocaleString('pt-BR', { style: 'currency', currency: m });
+const converter = (v, de, para) => de === para ? v : !dados.cambio.valor ? null : de === 'USD' ? v * dados.cambio.valor : v / dados.cambio.valor;
+/** Valor nas duas moedas; sem o dólar informado, só na moeda de origem. */
+const dinheiro = (v, m) => { const o = m === 'USD' ? 'BRL' : 'USD', x = converter(v, m, o); return moeda(v, m) + (x === null ? '' : ` (${moeda(x, o)})`); };
+const itensCusto = () => [...hostsLan().filter(h => h.custo).map(h => ({ id: h.id, nome: h.nome || h.label, valor: h.custo, moeda: h.moeda, host: true })), ...dados.custos];
+function totalCusto() {
+  const l = itensCusto(), soma = m => l.filter(c => c.moeda === m).reduce((t, c) => t + c.valor, 0), brl = soma('BRL'), usd = soma('USD'), k = dados.cambio.valor;
+  return { n: l.length, brl, usd, BRL: k ? brl + usd * k : usd ? null : brl, USD: k ? usd + brl / k : brl ? null : usd };
+}
+const dataBr = d => d.split('-').reverse().join('/');
+const totalTxt = (t, vezes = 1) => t.BRL !== null && t.USD !== null ? [moeda(t.BRL * vezes, 'BRL'), moeda(t.USD * vezes, 'USD')] : [[t.brl && moeda(t.brl * vezes, 'BRL'), t.usd && moeda(t.usd * vezes, 'USD')].filter(Boolean).join(' + ') || moeda(0, 'BRL'), ''];
+VISTAS.custos = () => {
+  const t = totalCusto(), l = itensCusto(), [a, b] = totalTxt(t), [aa, ab] = totalTxt(t, 12), k = dados.cambio;
+  return ['Custo mensal', t.n ? `${t.n} ${t.n === 1 ? 'item' : 'itens'}` : 'Nenhum custo ainda', `<section><div class="cap-ideal cst"><div><span>Total por mês</span><b>${a}</b>${b ? `<span>${b}</span>` : ''}</div><div class="m"><span>Em 12 meses</span><b>${aa}</b>${ab ? `<span>${ab}</span>` : ''}</div></div>${t.n && !k.valor ? '<p class="nota">Informe o dólar para ver o total em R$ e em US$.</p>' : ''}</section>
+    <section><h3>Dólar</h3><label class="campo">Quanto vale US$ 1,00 em reais<input id="cb-valor" data-cb="valor" autocomplete="off" placeholder="Ex.: 5,40" value="${numCampo(k.valor)}" ${DEC}></label><button class="bt" data-a="buscarPtax" id="b-ptax">Usar a PTAX do Banco Central</button><p class="nota">${k.data ? `PTAX de venda de ${dataBr(k.data)}.` : k.valor ? 'Valor digitado por você.' : 'O botão consulta o Banco Central pela internet. Nada do projeto é enviado.'}</p></section>
+    <section><h3>Itens</h3>${l.length ? `<ul class="lista">${l.map(c => `<li class="pj"><button ${c.host ? `data-a="editarHostCap" data-v="${esc(c.id)}"` : 'tabindex="-1" style="cursor:default"'}>${svg(c.host ? 'server' : 'projeto')}<span>${esc(c.nome)}<small>${dinheiro(c.valor, c.moeda)}</small></span></button>${c.host ? '' : `<button class="fecha" data-a="tirarCusto" data-v="${esc(c.id)}" aria-label="Remover ${esc(c.nome)}">${svg('x')}</button>`}</li>`).join('')}</ul>` : '<p class="nota">O custo dos servidores vem do cadastro de cada host na Rede LAN.</p>'}</section>
+    <section><h3>Outro custo por mês</h3><label class="campo">Nome<input id="cst-nome" maxlength="60" autocomplete="off" placeholder="Ex.: Domínio e e-mail"></label><div class="par"><label class="campo">Valor<input id="cst-valor" autocomplete="off" placeholder="Ex.: 29,90" ${DEC}></label><label class="campo">Moeda<select id="cst-moeda">${opcoes(MOEDAS, 'BRL')}</select></label></div><p class="erro" id="p-erro" role="alert"></p><button class="bt p" data-a="somarCusto">Adicionar</button></section>
+    <section><button class="bt" data-a="listaLan">Abrir a rede</button><button class="bt" data-a="relatorio" data-v="cap">Relatório em PDF</button></section>`];
+};
+ACOES.verCustos = () => abrirPainel('custos');
+ACOES.somarCusto = () => {
+  const nome = $('cst-nome').value.trim(), valor = lerNum($('cst-valor').value), m = $('cst-moeda').value;
+  if (!nome) { erro('Digite o nome do custo.'); return $('cst-nome').focus(); }
+  if (!(valor > 0 && valor <= CUSTO_MAX)) { erro('Digite um valor maior que zero, como 29,90.'); return $('cst-valor').focus(); }
+  document.activeElement?.blur(); editar(() => { dados.custos.push({ id: novoId('cst'), nome, valor, moeda: m }); }, 'Custo adicionado');
+};
+ACOES.tirarCusto = v => editar(() => { dados.custos = dados.custos.filter(c => c.id !== v); }, 'Custo removido', true);
+function mudarCambio(v) {
+  const n = lerNum(v); if (!(n >= 0 && n <= 1000)) { toast('Digite o valor do dólar, como 5,40'); return pintarPainel(); }
+  editar(() => { dados.cambio = { valor: n, data: '' }; }, 'Dólar atualizado');
+}
+/** Última PTAX de venda publicada. É a única consulta externa do app e só acontece ao tocar no botão. */
+ACOES.buscarPtax = async () => {
+  const b = $('b-ptax'), dia = n => { const d = new Date(Date.now() - n * 864e5), z = x => String(x).padStart(2, '0'); return `${z(d.getMonth() + 1)}-${z(d.getDate())}-${d.getFullYear()}`; }, dono = projId;
+  b.disabled = true; b.textContent = 'Consultando';
+  try {
+    const r = await fetch(`https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@i,dataFinalCotacao=@f)?@i='${dia(12)}'&@f='${dia(0)}'&$orderby=dataHoraCotacao%20desc&$top=1&$format=json`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
+    const x = (await r.json()).value?.[0], valor = numOk(x?.cotacaoVenda, 1000); if (!valor) throw 0;
+    if (travado || projId !== dono) return;
+    editar(() => { dados.cambio = { valor, data: String(x.dataHoraCotacao).slice(0, 10) }; }, 'Dólar atualizado'); pintarPainel();
+  } catch { if (projId === dono) { pintarPainel(); toast('Não foi possível consultar. Digite o valor do dólar.', null, 4000); } }
+};
 ACOES.copiarCapacidade = () => {
   const c = dados.capacidade, n = capUsuarios(c), uso = capUso(c, n), linhas = [`Capacidade: ${dados.meta.brand}`, `Usuários simultâneos: ${num(n)}${est.pico ? ' (pico)' : ''}, uso ${CAP_PERFIS[c.perfil].nome.toLowerCase()}, cerca de ${num(uso.cadastrados)} cadastrados`, '',
     ...Object.keys(CAP_REC).map(k => `${CAP_REC[k][0]}: consumo ${capValor(k, uso[k])}, ${num(uso[k] / c[k] * 100)}% de ${capValor(k, c[k])}. Recomendado: ${capIdealTxt(k, uso)}`), '', 'Escalonamento:',
@@ -2361,11 +2503,11 @@ class Pdf {
 
 const RELATORIOS = {
   arch: ['Arquitetura do sistema', 'arquitetura-do-sistema'], dns: ['DNS', 'dns'], lan: ['Arquitetura de rede', 'arquitetura-de-rede'],
-  bd: ['Bancos de dados', 'bancos-de-dados'], tudo: ['Arquitetura, DNS, rede e bancos', 'completo']
+  bd: ['Bancos de dados', 'bancos-de-dados'], cap: ['Capacidade e custos', 'capacidade-e-custos'], tudo: ['Arquitetura, DNS, rede e bancos', 'completo']
 };
-/** tipo: 'arch', 'dns', 'lan', 'bd' ou 'tudo'. */
+/** tipo: 'arch', 'dns', 'lan', 'bd', 'cap' ou 'tudo'. */
 function montarRelatorio(tipo) {
-  const so = tipo !== 'tudo', f = fotosRelatorio(so ? [tipo] : MODOS), p = new Pdf(), M = dados.meta, hoje = new Date().toLocaleDateString('pt-BR');
+  const so = tipo !== 'tudo', f = fotosRelatorio(tipo === 'cap' ? ['lan'] : so ? [tipo] : MODOS), p = new Pdf(), M = dados.meta, hoje = new Date().toLocaleDateString('pt-BR');
   const nomeDe = (id, m) => no(id, m)?.label || '', conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`, h = 515 * 600 / 900;
   const hosts = dados.nodes.lan.filter(n => n.layer === 'host'), dg = diagnostico().filter(d => !so || d.modo === tipo), av = dg.filter(d => d.tipo === 'aviso').length;
   const sub = t => { p.cabe(95); p.txt(40, p.y + 12, t, 11, '#00664f', true); p.y += 20; };
@@ -2442,6 +2584,30 @@ function montarRelatorio(tipo) {
           p.tabela(['De', 'Para', 'Tipo', 'Ao apagar', 'Entre bancos'], [165, 150, 40, 95, 65], dados.links.bd.map(l => { const a = no(l.from, 'bd'), d = no(l.to, 'bd'); const z = t => cruza(l) ? nomeTab(t) : t.label; return [`${nomeTab(a)}.${coluna(a, l.de).nome}`, `${z(d)}.${coluna(d, l.para).nome}`, l.label, APAGAR[l.apagar], cruza(l) ? 'Sim' : 'Não']; }));
         }
       }
+    },
+    cap: {
+      resumo() {
+        const c = dados.capacidade, u = capUso(c), t = totalCusto(), k = dados.cambio;
+        return [['Usuários simultâneos', `${num(c.usuarios)}, uso ${CAP_PERFIS[c.perfil].nome.toLowerCase()} (cerca de ${num(u.cadastrados)} cadastrados)`], ['Recomendado', Object.keys(CAP_REC).map(x => `${CAP_REC[x][0]}: ${capIdealTxt(x, u)}`).join('; ')],
+          ['Custo por mês', t.n ? totalTxt(t).filter(Boolean).join(' ou ') : 'Nenhum custo cadastrado'], ...(t.n && k.valor ? [['Dólar usado', `R$ ${num(k.valor, 4)}${k.data ? `, PTAX de venda de ${dataBr(k.data)}` : ''}`]] : [])];
+      },
+      corpo() {
+        const c = dados.capacidade, u = capUso(c), hs = hostsLan().map(h => [h, cargaHost(h)]).filter(x => x[1]).sort((a, b) => b[1].max - a[1].max), it = itensCusto(), t = totalCusto();
+        p.titulo('Consumo por usuários');
+        p.tabela(['Recurso', 'Consumo', 'Servidor atual', 'Uso', 'Recomendado'], [120, 95, 100, 100, 100], Object.keys(CAP_REC).map(k => { const x = u[k] / c[k] * 100; return [CAP_REC[k][0], capValor(k, u[k]), capValor(k, c[k]), `${num(x)}% (${capEstado(x)[1].toLowerCase()})`, capIdealTxt(k, u)]; }));
+        p.titulo('Escalonamento');
+        p.tabela(['Usuários', 'Processamento', 'Memória', 'Servidor recomendado'], [95, 115, 115, 190], [...new Set([10, 100, 250, 500, 1000, 2500, c.usuarios])].sort((a, b) => a - b).map(n => { const x = capUso(c, n); return [num(n), capValor('cpu', x.cpu), capValor('ram', x.ram), `${capIdealTxt('cpu', x)} e ${capIdealTxt('ram', x)}`]; }));
+        p.titulo('Uso de cada servidor');
+        if (hs.length) p.tabela(['Servidor', 'Configuração', 'Processam.', 'Memória', 'Disco', 'Situação', 'Serviços'], [90, 100, 60, 55, 50, 60, 100], hs.map(([h, g]) => [h.nome || h.label, especTxt(h), ...['cpu', 'ram', 'disco'].map(k => g.pct[k] === undefined ? '' : `${num(g.pct[k])}%`), g.estado[1], servicosDoHost(h.id).map(x => x.label).join(', ')]));
+        else vazio('Nenhum servidor com capacidade informada.');
+        p.titulo('Custo mensal');
+        if (it.length) {
+          const v = (x, m, para) => { const y = converter(x, m, para); return y === null ? '' : moeda(y, para); };
+          p.tabela(['Item', 'Tipo', 'Em reais', 'Em dólares'], [215, 80, 110, 110], [...it.map(x => [x.nome, x.host ? 'Servidor' : 'Outro', v(x.valor, x.moeda, 'BRL'), v(x.valor, x.moeda, 'USD')]), ['Total por mês', '', t.BRL === null ? moeda(t.brl, 'BRL') : moeda(t.BRL, 'BRL'), t.USD === null ? moeda(t.usd, 'USD') : moeda(t.USD, 'USD')]]);
+          if (!dados.cambio.valor) vazio(t.brl && t.usd ? 'O dólar não foi informado: os dois totais se somam, cada um na sua moeda.' : 'O dólar não foi informado, por isso os valores estão em uma só moeda.');
+        } else vazio('Nenhum custo cadastrado.');
+        p.par('Capacidade: estimativa por coeficientes, sem teste de carga. O uso de cada servidor considera só os serviços com consumo informado.'); p.y += 8;
+      }
     }
   };
 
@@ -2451,9 +2617,9 @@ function montarRelatorio(tipo) {
   const avisos = ['Diagnóstico', av ? conta(av, 'aviso', 'avisos') : 'Sem avisos'];
   p.titulo('Resumo');
   if (so) {
-    p.tabela(['Item', 'Valor'], [130, 385], [...partes[tipo].resumo(), avisos]);
-    p.imagem(f[tipo], 515, h);
-    partes[tipo].corpo(); diag();
+    p.tabela(['Item', 'Valor'], [130, 385], tipo === 'cap' ? partes.cap.resumo() : [...partes[tipo].resumo(), avisos]);
+    p.imagem(f[tipo === 'cap' ? 'lan' : tipo], 515, h);
+    partes[tipo].corpo(); if (tipo !== 'cap') diag();
   } else {
     p.tabela(['Item', 'Valor'], [130, 385], [
       ['DNS principal', M.dns], ['IP do servidor', M.ip], ['Gateway LAN', M.lanGateway],
@@ -2464,6 +2630,7 @@ function montarRelatorio(tipo) {
     ]);
     diag();
     for (const m of MODOS) if (dados.nodes[m].some(n => n.layer !== 'center')) { p.nova(); p.titulo(RELATORIOS[m][0]); p.imagem(f[m], 515, h); partes[m].corpo(); }
+    p.nova(); p.titulo(RELATORIOS.cap[0]); p.tabela(['Item', 'Valor'], [130, 385], partes.cap.resumo()); partes.cap.corpo();
   }
   p.par('Este relatório descreve o que foi cadastrado no projeto. Ele não consulta DNS nem testa servidores e portas.');
   return p.salvar(`${M.brand}: ${RELATORIOS[tipo][0]}`, `${M.brand} · ${RELATORIOS[tipo][0]} · ${hoje}`);
