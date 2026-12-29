@@ -76,6 +76,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .no[data-k=top]{--c:var(--accent)} .no[data-k=base],.no[data-k=r1]{--c:var(--blue)} .no[data-k=r2]{--c:light-dark(#7a2fbf,#c9a2ff)} .no[data-k=r3]{--c:light-dark(#a3286b,#ff9ccc)}
 .no[data-k=ip] .q::before{background:var(--c)} .no[data-k=ip] .q svg{color:var(--bg)}
 .no.banco .q{inset:-1px} .no.banco .q::before{background:var(--c)} .no.banco .q svg{width:22px;height:22px;color:var(--bg)}
+.no.banco .q{transform:scale(var(--e,1))} .no.banco .t{top:calc(22px + 22px*var(--e,1))}
+/* grade dos bancos grandes: de longe só o nome; de perto o botão cobre o cartão desenhado no 3D */
+.no.cel{width:max-content;height:26px;min-width:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 7px;background:var(--placa)}
+.no.cel .t{position:static;transform:none;padding:0;background:none;overflow:hidden} .no.cel b{max-width:220px;overflow:hidden;text-overflow:ellipsis} .no.cel :is(svg,small){display:none}
+.perto .no.cel{width:var(--cw);height:var(--ch);padding:0 12px;justify-content:flex-start;background:none} .perto .no.cel .t{text-align:left} .perto .no.cel b{max-width:none} .perto .no.cel :is(svg,small){display:block}
 .no.folgado{--c:var(--live)} .no.atencao{--c:var(--amber)} .no.critico{--c:var(--danger)}
 .no.carga::after{content:"";position:absolute;left:4px;right:4px;top:-5px;height:5px;border:1px solid var(--c);background:linear-gradient(var(--c),var(--c)) 0 0/var(--p) 100% no-repeat var(--surface)}
 .no.sel{--c:var(--amber);z-index:900!important}
@@ -119,6 +124,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #leitura #f-exibir{width:44px;justify-content:center;margin-left:-10px;color:var(--text)}
 #leitura #f-exibir:is(:hover,[aria-pressed=true]){color:var(--live)}
 #via{position:fixed;z-index:5;top:calc(74px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:0;font:500 13px/1 var(--mono);color:var(--amber);--cut:10px;max-width:calc(100vw - 32px);white-space:nowrap}
+#via b{padding-left:10px;border-left:1px solid var(--line-forte);color:var(--text);font-weight:600;line-height:1.5;overflow:hidden;text-overflow:ellipsis}
 
 #b-novo{position:fixed;z-index:6;right:calc(20px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;min-height:50px;padding:0 22px 0 16px;border:0;background:var(--live);color:var(--on-live);font-weight:700;font-size:15px;white-space:nowrap;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
 #b-novo:hover{filter:brightness(1.1)}
@@ -330,7 +336,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.5.0', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.6.0', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -340,6 +346,22 @@ const CFG = {
   dns: { nome: 'Bolha DNS', icone: 'globe', camadas: [['orbit', 'DNS'], ['ip', 'IP']], padrao: 'orbit', protocolo: 'A' },
   lan: { nome: 'Rede LAN', icone: 'server', camadas: [['host', 'Host']], padrao: 'host', protocolo: 'LAN' },
   bd: { nome: 'Bancos', icone: 'db', camadas: [['tabela', 'Tabela']], padrao: 'tabela', protocolo: 'N:1' }
+};
+/* Aba Bancos: quando o globo cresce, quando abre um banco por vez e quando vira grade. Os limites ficam todos aqui. */
+const BD = {
+  folga: 10,                // até esta quantidade de tabelas o globo tem o tamanho de sempre; depois cresce
+  denso: 25,                // total de tabelas a partir do qual a visão geral mostra só os bancos
+  grade: 100,               // banco com mais tabelas do que isto abre em grade
+  bancos: 8,                // bancos na visão geral antes de o globo crescer
+  respiro: 92,              // px de tela para cada tabela do globo: em tela pequena, a câmera chega mais perto
+  cartao: [3.4, 1.5],       // largura e altura do cartão na grade
+  vao: [4.3, 2.5],          // distância entre os centros dos cartões
+  legivel: 150,             // px de largura do cartão a partir dos quais todos os nomes aparecem
+  cartaoMax: 320,           // px de largura do cartão na maior aproximação
+  rotulos: 120,             // nomes ao mesmo tempo na tela, de perto
+  rotulosLonge: 40,         // e de longe, começando pelas tabelas com mais ligações
+  destaques: 60,            // ligações animadas da tabela selecionada, na grade
+  abrir: .5                 // segundos da animação de abrir e fechar
 };
 
 /* Capacidade do servidor. Mesmas fórmulas e coeficientes de capacidade-vps.ts, do painel Systekna:
@@ -785,6 +807,11 @@ function aposMudar() {
   if (est.via && !dados.nodes.dns.some(n => n.id === est.via)) est.via = null;
   if (est.banco && !bancoDe(est.banco)) est.banco = '';
   if (est.foco && !bancoDe(est.foco)) est.foco = '';
+  if (est.modo === 'bd' && denso()) {              // o que está selecionado continua na cena, mesmo se a edição mudou a forma dela
+    const b = no(est.sel)?.banco || est.foco;
+    if (b && b !== bancoAberto()) est.banco = b;
+    est.foco = '';
+  }
   salvar(); construirTudo(); pintarTudo();
 }
 
@@ -972,8 +999,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 $('gl').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const FOV = 42, camera = new THREE.PerspectiveCamera(FOV, 1, .1, 400);
-const cam = { theta: .55, phi: 1.2, zoom: 1, dist: 24, ox: 0, oy: 0 };
-const alvo = { theta: .55, phi: 1.2, zoom: 1 };
+const cam = { theta: .55, phi: 1.2, zoom: 1, dist: 24, ox: 0, oy: 0, x: 0, y: 0 };       // x e y: para onde a câmera olha na grade
+const alvo = { theta: .55, phi: 1.2, zoom: 1, x: 0, y: 0 };
 let W = innerWidth, H = innerHeight, alto = false, tempo = 0, intro = 1;
 
 const cor = {};
@@ -1045,19 +1072,18 @@ function arcos(r, larg, trechos, mat) {
   return g;
 }
 
-const LOGO_SVG = document.querySelector('#marca svg').outerHTML;
-/** Legendas do núcleo. O nome do projeto vem sempre em cima: como título ou, nos outros casos, em uma linha própria (`proj`). */
+/** Legendas do núcleo (sem ícone). O nome do projeto vem sempre em cima: como título ou, nos outros casos, em uma linha própria (`proj`). */
 function spriteNucleo(titulo, l1, l2, proj) {
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1024; c.height = 1024;
   const fd = x.createRadialGradient(512, 512, 60, 512, 512, 480);
-  fd.addColorStop(0, cor.bg + 'e6'); fd.addColorStop(.6, cor.bg + 'b3'); fd.addColorStop(1, cor.bg + '00');
+  fd.addColorStop(0, cor.bg + 'aa'); fd.addColorStop(.6, cor.bg + '66'); fd.addColorStop(1, cor.bg + '00');
   x.fillStyle = fd; x.fillRect(0, 0, 1024, 1024);
   const linhaTxt = (s, y, px, fonte, cr) => {
     x.font = fonte.replace('PX', px); const w = x.measureText(s).width;
     if (w > 900) x.font = fonte.replace('PX', px * 900 / w);
     x.fillStyle = cr; x.fillText(s, 512, y);
   };
-  x.textAlign = 'center'; x.shadowColor = cor.bg; x.shadowBlur = 26;
+  x.textAlign = 'center'; x.shadowColor = cor.bg; x.shadowBlur = 18;
   const d = proj ? 24 : 0, mono = 'PXpx "Roboto Mono Variable",monospace', sans = 'PXpx "Montserrat Variable",sans-serif';
   for (let i = 0; i < 2; i++) {
     if (proj) linhaTxt(proj, titulo ? 404 : 488, titulo ? 48 : 56, '600 ' + sans, titulo ? cor.muted : cor.text);
@@ -1067,36 +1093,37 @@ function spriteNucleo(titulo, l1, l2, proj) {
     linhaTxt(l2, 619 + d, 48, '500 ' + mono, cor.muted);
   }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
-  s.scale.setScalar(alto ? 7.4 : 5.6); s.renderOrder = .6;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: cor.claro ? .55 : .42, depthWrite: false }));
+  s.scale.setScalar(alto ? 5.6 : 4.2); s.renderOrder = .6;
   return s;
 }
 const TXT_NUCLEO = {
   arch: () => [dados.meta.brand, viaNo()?.label || dados.meta.dns, dados.meta.ip],
   dns: () => ['', ipValido(dados.meta.ip) ? dados.meta.ip : 'IP não definido', '', dados.meta.brand],
   lan: () => [dados.meta.lanGateway, centro('lan').sub || 'Gateway LAN', dados.redes.length > 1 ? `${dados.redes.length} redes` : dados.redes[0].cidr, dados.meta.brand],
-  bd: () => { const b = bancoDe(est.banco), n = dados.bancos.length; return b ? [b.nome, SGBD[b.sgbd], nTab(tabelasDe(b.id).length), dados.meta.brand] : [dados.meta.brand, `${n} ${n === 1 ? 'banco' : 'bancos'}`, nTab(dados.nodes.bd.length)]; }
+  bd: () => { const b = bancoDe(bancoAberto()), n = dados.bancos.length; return b ? [b.nome, SGBD[b.sgbd], nTab(tabelasDe(b.id).length), dados.meta.brand] : [dados.meta.brand, `${n} ${n === 1 ? 'banco' : 'bancos'}`, nTab(dados.nodes.bd.length)]; }
 };
 const viaNo = () => est.via && no(est.via, 'dns');
 
 /** Liga ou desliga o núcleo. Na bolha, o IP continua visível. */
 function mostrarNucleo(m, w = mundo[m]) {
+  if (!w.nucleo) return;                       // a grade não tem núcleo
   w.nucleo.visible = ui.nucleo || m === 'dns';
   for (const o of w.nucleo.children) o.visible = ui.nucleo || o === w.legenda;
 }
-/** Núcleo: casca de pontos ("ghost") dentro de anéis segmentados que giram. */
-const escala = m => (alto ? 1.25 : 1) * (m === 'dns' ? 1.04 : 1);
+/** Núcleo: casca de pontos ("ghost") menor e mais discreta dentro de anéis segmentados que giram. */
+const escala = m => (alto ? .92 : .74) * (m === 'dns' ? 1.04 : 1);
 function criarNucleo(m, w) {
   const g = new THREE.Group(), k = escala(m), legenda = spriteNucleo(...TXT_NUCLEO[m]());
-  if (m === 'dns') { legenda.scale.multiplyScalar(1.04); legenda.material.opacity = cor.claro ? .75 : .62; }   // conteúdo da bolha em segundo plano
+  if (m === 'dns') { legenda.scale.multiplyScalar(1.04); legenda.material.opacity = cor.claro ? .5 : .38; }   // conteúdo da bolha em segundo plano
   // máscara de profundidade: metade de trás do núcleo fica atrás da legenda; a da frente passa sobre eles
   const mascara = new THREE.Sprite(new THREE.SpriteMaterial({ map: legenda.material.map, alphaTest: .5, colorWrite: false }));
   mascara.scale.copy(legenda.scale); mascara.renderOrder = .5;
-  const casca = new THREE.Points(new THREE.IcosahedronGeometry(2.05 * k, 9), new THREE.PointsMaterial({ color: cor.live, size: m === 'dns' ? .05 : .042, transparent: true, opacity: cor.claro ? .5 : m === 'dns' ? .3 : .26, depthWrite: false, blending: brilho() }));
-  const fio = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.92 * k, 1)), linha(cor.accent, .16));
-  const a1 = arcos(2.45 * k, .07, [[0, 1.5], [2, .5], [3.2, 1.9], [5.6, .3]], chapa(cor.accent, m === 'dns' ? .4 : .8));
-  const a2 = arcos(2.72 * k, .035, [[.4, 2.4], [3.4, .3], [4.2, 1.6]], chapa(cor.live, m === 'dns' ? .35 : .75));
-  const a3 = regua(2.6 * k, 2.68 * k, 72, linha(cor.accent, .45));
+  const casca = new THREE.Points(new THREE.IcosahedronGeometry(2.05 * k, 9), new THREE.PointsMaterial({ color: cor.live, size: m === 'dns' ? .04 : .034, transparent: true, opacity: cor.claro ? .26 : m === 'dns' ? .16 : .14, depthWrite: false, blending: brilho() }));
+  const fio = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.92 * k, 1)), linha(cor.accent, .09));
+  const a1 = arcos(2.45 * k, .055, [[0, 1.5], [2, .5], [3.2, 1.9], [5.6, .3]], chapa(cor.accent, m === 'dns' ? .22 : .4));
+  const a2 = arcos(2.72 * k, .028, [[.4, 2.4], [3.4, .3], [4.2, 1.6]], chapa(cor.live, m === 'dns' ? .18 : .35));
+  const a3 = regua(2.6 * k, 2.68 * k, 72, linha(cor.accent, .22));
   a1.rotation.set(.42, 0, .18); a2.rotation.set(-.5, 0, .32); a3.rotation.copy(a1.rotation);
   g.add(casca, fio, a1, a2, a3);
   g.traverse(o => { o.renderOrder = 3; });
@@ -1113,7 +1140,10 @@ function superficieCodigo(geo, rx, ry, w) {
   return o;
 }
 
-const RAIO = { arch: 6.2, dns: 5.6, lan: 6, bd: 5.8 };
+const RAIO_BD = 5.8, RAIO = { arch: 6.2, dns: 5.6, lan: 6, bd: RAIO_BD };       // o dos bancos muda com a quantidade, em construir()
+/** Raio do globo dos bancos: mantém a área por tabela (ou por banco, na visão geral) quando a quantidade cresce. */
+const raioBd = () => RAIO_BD * Math.sqrt(Math.max(1, formaBd() === 'geral' ? dados.bancos.length / BD.bancos : tabelasNaCena().length / BD.folga));
+const escBd = () => RAIO.bd / RAIO_BD;
 const ESFERAS = ['dns', 'bd'];
 const altura = y => alto ? y * 1.55 : y;
 const Y = { top: 3.4, mid: 0, base: -3.4 };
@@ -1161,12 +1191,13 @@ function posicoes(m) {
 
 /** Globo dos bancos: cada banco fica dentro do globo e as tabelas dele na superfície, em volta da mesma direção. */
 function posicoesBd(p) {
+  const forma = formaBd(); if (forma === 'grade') return posicoesGrade(p); if (forma === 'globo') return posicoesGlobo(p);
   const bs = bancosNaCena(), n = bs.length, cena = tabelasNaCena(), ouro = Math.PI * (3 - Math.sqrt(5)), cima = new THREE.Vector3(0, 1, 0);
   bs.forEach((b, i) => {
     let y = n < 3 ? .12 : (i % 2 ? -.22 : .22), a = n === 1 ? 1.5 : .55 - Math.PI / n + i / n * TAU;
     if (n > 5) { y = .82 * (1 - 2 * (i + .5) / n); a = .55 + i * ouro; }
     const h = Math.sqrt(1 - y * y), d = new THREE.Vector3(h * Math.sin(a), y, h * Math.cos(a));
-    p[idBanco(b.id)] = d.clone().multiplyScalar(alto ? 4.3 : 3.9);
+    p[idBanco(b.id)] = d.clone().multiplyScalar(forma === 'geral' ? RAIO.bd * .8 : (alto ? 4.3 : 3.9) * escBd());
     const u = new THREE.Vector3().crossVectors(cima, d).normalize(), v = new THREE.Vector3().crossVectors(d, u);
     const ts = cena.filter(x => x.banco === b.id), k = ts.length, abre = n === 1 ? (k > 6 ? 2.4 : 1.2) : Math.min(1.1, Math.acos(1 - 2 / n) * .85);
     ts.forEach((x, j) => {
@@ -1175,12 +1206,48 @@ function posicoesBd(p) {
     });
   });
 }
+/** Distribui as tabelas nas vagas, com as que se ligam perto umas das outras. As de mais ligações escolhem primeiro, a partir de `inicio`. */
+function acomodar(ts, vagas, inicio) {
+  const viz = new Map(ts.map(t => [t.id, new Set()])), p = {}, livres = vagas.slice(), ordem = new Set(), grau = id => viz.get(id).size;
+  for (const l of dados.links.bd) if (l.from !== l.to && viz.has(l.from) && viz.has(l.to)) { viz.get(l.from).add(l.to); viz.get(l.to).add(l.from); }
+  for (const t of ts.slice().sort((a, b) => grau(b.id) - grau(a.id) || a.label.localeCompare(b.label))) {
+    if (ordem.has(t.id)) continue;
+    ordem.add(t.id);
+    for (const fila = [t.id]; fila.length;) for (const x of [...viz.get(fila.shift())].filter(x => !ordem.has(x)).sort((a, b) => grau(b) - grau(a))) { ordem.add(x); fila.push(x); }
+  }
+  for (const id of ordem) {
+    const perto = [...viz.get(id)].map(x => p[x]).filter(Boolean), c = perto.length ? perto.reduce((s, v) => s.add(v), new THREE.Vector3()).divideScalar(perto.length) : inicio;
+    let k = 0, menor = Infinity; livres.forEach((v, i) => { const d = v.distanceToSquared(c); if (d < menor - 1e-6) { menor = d; k = i; } });
+    p[id] = livres.splice(k, 1)[0];
+  }
+  return { p, grau };
+}
+/** Banco aberto: só as tabelas dele, por toda a superfície. O núcleo é o próprio banco; os outros bancos ligados ficam do lado de fora. */
+function posicoesGlobo(p) {
+  const ts = tabelasNaCena(), N = ts.length, r = RAIO.bd, ouro = Math.PI * (1 + Math.sqrt(5)), frente = new THREE.Vector3().setFromSphericalCoords(r, 1.2, .55);
+  Object.assign(p, acomodar(ts, ts.map((_, i) => new THREE.Vector3().setFromSphericalCoords(r, Math.acos(1 - 2 * (i + .5) / N), ouro * i)), frente).p);
+  const usados = [], ligadas = ligadasA();
+  for (const b of bancosNaCena()) {              // do lado das tabelas que se ligam a ele, sem encostar em outro banco
+    const s = new THREE.Vector3(); for (const [t, o] of ligadas) if (o === b.id) s.add(p[t]);
+    let a = s.lengthSq() > .01 ? Math.atan2(s.x, s.z) : 0; const y = Math.max(-.35, Math.min(.35, s.lengthSq() > .01 ? s.y / s.length() : 0)), larg = Math.min(.42, TAU / bancosNaCena().length);
+    for (let i = 0; i < 60 && usados.some(u => Math.abs(Math.atan2(Math.sin(a - u), Math.cos(a - u))) < larg * .98); i++) a += larg / 2;
+    usados.push(a); p[idBanco(b.id)] = new THREE.Vector3(Math.sin(a), y, Math.cos(a)).setLength(r * 1.25);
+  }
+}
+/** Banco muito grande: grade plana, de frente para a câmera. Os outros bancos ligados ficam em uma fila ao lado (ou embaixo, na tela em pé). */
+function posicoesGrade(p) {
+  const ts = tabelasNaCena(), [vx, vy] = BD.vao, col = Math.max(1, Math.round(Math.sqrt(ts.length * (alto ? .7 : 1.8) * vy / vx))), lin = Math.ceil(ts.length / col), vagas = [];
+  for (let i = 0; i < col * lin; i++) vagas.push(new THREE.Vector3((i % col - (col - 1) / 2) * vx, ((lin - 1) / 2 - Math.floor(i / col)) * vy, 0));
+  Object.assign(p, acomodar(ts, vagas, new THREE.Vector3()).p);
+  const fora = bancosNaCena();
+  fora.forEach((b, i) => { const k = i - (fora.length - 1) / 2; p[idBanco(b.id)] = alto ? new THREE.Vector3(k * vx, -(lin / 2 + 1) * vy, 0) : new THREE.Vector3((col / 2 + .7) * vx, -k * vy * 1.6, 0); });
+}
 /** Ligações do globo: banco e tabela em linha reta; tabelas por fora; bancos entre si em volta do núcleo. */
 function curvaBd(l, a, b) {
   if (l.contem) return new THREE.LineCurve3(a, b);
   const m = a.clone().add(b).multiplyScalar(.5), d = m.clone();
   if (d.length() < .4) d.set(-(a.z - b.z), a.length() * .5, a.x - b.x);        // lados opostos: contorna o núcleo
-  const topo = l.pares ? (l.from < l.to ? 4.5 : 5.1) : RAIO.bd * 1.04;
+  const topo = l.pares ? (formaBd() === 'geral' ? RAIO.bd * (l.from < l.to ? .84 : .94) : formaBd() === 'globo' ? RAIO.bd * 1.16 : (l.from < l.to ? 4.5 : 5.1) * escBd()) : RAIO.bd * 1.04;
   return new THREE.QuadraticBezierCurve3(a, d.setLength(Math.max(.1, 2 * topo - m.length())), b);
 }
 
@@ -1199,15 +1266,129 @@ function curva(a, b, raioNucleo, reta) {
   return new THREE.QuadraticBezierCurve3(a, new THREE.Vector3(h.x, m.y, h.z), b);
 }
 
+/** Desenha uma ligação: tubo, seta e o espaço das bolinhas. */
+function ligar(g, w, l, cv, q, folga = .75 * q) {
+  const base = new THREE.Color(l.color); if (cor.claro) base.multiplyScalar(.62);
+  const mt = new THREE.MeshBasicMaterial({ color: base, transparent: true, opacity: .5, depthWrite: false });
+  const tubo = new THREE.Mesh(new THREE.TubeGeometry(cv, cv.isLineCurve3 ? 1 : 28, .026 * q, 6), mt); tubo.renderOrder = 1;
+  const comp = cv.getLength(), fim = Math.max(.6, 1 - folga / comp), seta = new THREE.Mesh(new THREE.ConeGeometry(.11, .34, 10), mt);
+  seta.position.copy(cv.getPointAt(fim)); seta.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), cv.getTangentAt(fim)); seta.renderOrder = 1;
+  seta.scale.setScalar(l.contem ? .7 * q : q);
+  g.add(tubo, seta);
+  w.lig.push({ l, cv, mt, base, tubo, seta, vel: 1.5 * q / comp, fase: Math.random(), qtd: 3, aperto: 0, meio: new THREE.Vector3() });
+}
+function criarPacotes(g, w, ligacoes, tam) {
+  const n = ligacoes * PACOTES, geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  w.pac = new THREE.Points(geo, new THREE.PointsMaterial({ size: tam, map: texPonto(), vertexColors: true, transparent: true, depthWrite: false, blending: brilho() }));
+  w.pac.frustumCulled = false; w.pac.renderOrder = 2; g.add(w.pac);
+}
+
+/* ---------- grade dos bancos muito grandes ----------
+   Um plano só: cartões e setas são instâncias e as ligações, uma única malha de linhas. Assim a cena custa
+   quase o mesmo com 100 ou 1000 tabelas. Os nomes são HTML e só existem na tela os que cabem (nosGrade). */
+function construirGrade(g, w) {
+  const ids = tabelasNaCena().map(t => t.id), idx = new Map(ids.map((id, i) => [id, i])), [cw, ch] = BD.cartao, ligs = ligCena('bd'), grau = {}, M = new THREE.Matrix4();
+  const forma = (x, y, c) => new THREE.ShapeGeometry(new THREE.Shape([[-x, y], [x - c, y], [x, y - c], [x, -y], [c - x, -y], [-x, c - y]].map(v => new THREE.Vector2(...v))));      // cantos cortados, como os nós
+  const pecas = (geo, n, ordem, o = 1) => { const x = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: o, depthWrite: false }), Math.max(1, n)); x.count = n; x.renderOrder = ordem; x.frustumCulled = false; g.add(x); return x; };
+  const borda = pecas(forma(cw / 2, ch / 2, .3), ids.length, 1), miolo = pecas(forma(cw / 2 - .05, ch / 2 - .05, .28), ids.length, 2, .9);
+  ids.forEach((id, i) => { const p = w.pos[id]; M.makeTranslation(p.x, p.y, 0); borda.setMatrixAt(i, M); miolo.setMatrixAt(i, M); });
+  // ligações: 16 trechos por curva, todas na mesma malha
+  const T = 16, uteis = ligs.filter(l => w.pos[l.from] && w.pos[l.to]), pt = new Float32Array(uteis.length * T * 6), setas = pecas(new THREE.ShapeGeometry(new THREE.Shape([[0, 0], [-.42, .17], [-.42, -.17]].map(v => new THREE.Vector2(...v)))), uteis.length, 3);
+  const fora = new Set(), curvas = uteis.map((l, i) => {
+    for (const id of [l.from, l.to]) grau[id] = (grau[id] || 0) + 1;
+    if (l.pares) fora.add(idx.has(l.from) ? l.from : l.to);
+    const cv = curvaGrade(w.pos[l.from], w.pos[l.to], idx.has(l.from), idx.has(l.to)), ps = cv.getPoints(T);
+    for (let k = 0; k < T; k++) { ps[k].toArray(pt, (i * T + k) * 6); ps[k + 1].toArray(pt, (i * T + k) * 6 + 3); }
+    const tg = cv.getTangent(1); setas.setMatrixAt(i, M.makeRotationZ(Math.atan2(tg.y, tg.x)).setPosition(ps[T]));
+    return { l, cv };
+  });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pt, 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pt.length), 3));
+  const linhas = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); linhas.renderOrder = 0; linhas.frustumCulled = false; g.add(linhas);
+  // marca roxa no canto de quem se liga a outro banco
+  const mc = cw / 2 - .05, marcas = pecas(new THREE.ShapeGeometry(new THREE.Shape([[mc - .28, ch / 2 - .05], [mc - .62, ch / 2 - .05], [mc, ch / 2 - .67], [mc, ch / 2 - .33]].map(v => new THREE.Vector2(...v)))), fora.size, 3);
+  [...fora].forEach((id, i) => { const p = w.pos[id]; marcas.setMatrixAt(i, M.makeTranslation(p.x, p.y, 0)); marcas.setColorAt(i, tmpC.set(COR_CRUZA)); });
+  // moldura com régua
+  const xs = Object.values(w.pos), lx = Math.max(...xs.map(p => Math.abs(p.x))) + BD.vao[0] * .75, ly = Math.max(...xs.map(p => Math.abs(p.y))) + BD.vao[1] * .75, v = [];
+  const seg = (a, b, c, d) => v.push(new THREE.Vector3(a, b, 0), new THREE.Vector3(c, d, 0));
+  for (const s of [-1, 1]) {
+    seg(-lx, s * ly, lx, s * ly); seg(s * lx, -ly, s * lx, ly);
+    for (let x = -Math.floor(lx); x <= lx; x++) seg(x, s * ly, x, s * (ly + (x % 5 ? .18 : .42)));
+    for (let y = -Math.floor(ly); y <= ly; y++) seg(s * lx, y, s * (lx + (y % 5 ? .18 : .42)), y);
+  }
+  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(v), linha(cor.accent, .4)));
+  const realce = new THREE.Group(); g.add(realce);
+  criarPacotes(g, w, BD.destaques, .42); w.pac.renderOrder = 5;
+  const el = document.createElement('i'); el.className = 'no'; el.dataset.k = 'r' + dados.bancos.indexOf(bancoDe(bancoAberto())) % 4; $('rotulos').append(el);
+  w.grade = { ids, grau, borda, miolo, linhas, setas, curvas, realce, T, lx, ly, cor: getComputedStyle(el).color, vista: '' }; el.remove();
+}
+/** Curva entre dois cartões, de borda a borda. */
+function curvaGrade(a, b, ca, cb) {
+  const [cw, ch] = BD.cartao;
+  if (a === b) return new THREE.CubicBezierCurve3(new THREE.Vector3(a.x - .6, a.y + ch / 2, 0), new THREE.Vector3(a.x - .7, a.y + ch / 2 + .8, 0), new THREE.Vector3(a.x + .7, a.y + ch / 2 + .8, 0), new THREE.Vector3(a.x + .6, a.y + ch / 2, 0));
+  const sai = (de, para, cartao) => { const d = para.clone().sub(de), k = Math.min((cartao ? cw / 2 : .8) / Math.max(1e-6, Math.abs(d.x)), (cartao ? ch / 2 : .8) / Math.max(1e-6, Math.abs(d.y))); return de.clone().addScaledVector(d, Math.min(.45, k)); };
+  const m = a.clone().add(b).multiplyScalar(.5), d = b.clone().sub(a), c = d.length(); m.add(new THREE.Vector3(-d.y, d.x, 0).multiplyScalar(Math.min(1.4, c * .12) / c));
+  return new THREE.QuadraticBezierCurve3(sai(a, m, ca), m, sai(b, m, cb));
+}
+/** Cores da grade conforme seleção e quedas. As ligações da tabela selecionada ganham tubo e bolinhas. */
+function pintarGrade(w, af, s, toca, ruim) {
+  const G = w.grade, fundo = new THREE.Color(cor.bg), c = new THREE.Color(), sup = new THREE.Color(cor.surface), q = est.quedas.length > 0;
+  G.ids.forEach((id, i) => {
+    const o = w.nos[id]; if (!o) return;
+    c.set(id === s ? cor.amber : af.has(id) ? cor.danger : G.cor); if (o.apagado) c.lerp(fundo, .7);
+    G.borda.setColorAt(i, c); G.miolo.setColorAt(i, sup);
+  });
+  descartar(G.realce); w.lig = [];
+  const cr = G.linhas.geometry.attributes.color;
+  G.curvas.forEach(({ l, cv }, i) => {
+    const caiu = ruim(l), lig = s && toca(l);
+    c.set(caiu ? cor.danger : lig ? cor.amber : l.color); if (cor.claro && !caiu && !lig) c.multiplyScalar(.62);
+    c.lerp(fundo, caiu || lig ? 0 : s || q ? .85 : .4);
+    for (let k = i * G.T * 2; k < (i + 1) * G.T * 2; k++) cr.setXYZ(k, c.r, c.g, c.b);
+    G.setas.setColorAt(i, c);
+    if (lig && w.lig.length < BD.destaques) ligar(G.realce, w, l, cv, 1.8, 0);
+  });
+  G.realce.traverse(o => { if (o.isMesh) { o.renderOrder = 4; if (o.geometry.type === 'ConeGeometry') o.visible = false; } });      // a seta plana já mostra o sentido
+  for (const L of w.lig) L.seta = L.tubo;
+  w.pac.geometry.setDrawRange(0, w.lig.length * PACOTES);
+  cr.needsUpdate = true; for (const x of [G.borda, G.miolo, G.setas]) if (x.instanceColor) x.instanceColor.needsUpdate = true;
+  G.vista = '';
+}
+
+/** Depois de refazer o globo: se ele mudou de forma, reenquadra e anima a abertura ou a volta. */
+let abre = null;
+function mudouForma(antes, w) {
+  if (est.modo !== 'bd') return;
+  montarRotulos();
+  if (!antes || antes.chave === w.chave || !(antes.densa || w.densa)) return;
+  enquadrarBd();
+  if (est.tela || semMovimento()) return;
+  const de = antes.pos[idBanco(bancoAberto())];
+  abre = bancoAberto() ? { t: 0, s: .25, de: de ? de.clone() : new THREE.Vector3() } : { t: 0, s: 1.5, de: new THREE.Vector3() };
+}
+/** Vista inicial da forma atual. A grade começa no centro, onde está a tabela com mais ligações, com os nomes legíveis. */
+function enquadrarBd() {
+  pararGiro(); Object.assign(alvo, { theta: voltaCurta(alvo.theta), zoom: 1, x: 0, y: 0 });
+  if (mundo.bd.grade) alvo.zoom = Math.max(1, zoomLegivel());
+}
+/** O mesmo ângulo, pelo caminho mais curto a partir de onde a câmera está. */
+const voltaCurta = a => cam.theta + Math.atan2(Math.sin(a - cam.theta), Math.cos(a - cam.theta));
+
 const PACOTES = 10;        // máximo por ligação; quantas aparecem depende dos usuários
 function construir(m) {
-  const g = grupos[m]; descartar(g);
-  const w = mundo[m] = { pos: posicoes(m), lig: [], nos: {}, tags: [] };
-  const r = RAIO[m];
+  const g = grupos[m], antes = mundo[m]; descartar(g);
+  if (m === 'bd') RAIO.bd = raioBd();
+  const w = mundo[m] = { pos: posicoes(m), lig: [], nos: {}, tags: [], esc: m === 'bd' ? escBd() : 1 };
+  if (m === 'bd') {
+    w.chave = `${formaBd()}|${bancoAberto()}`; w.densa = denso();
+    if (formaBd() === 'grade') { construirGrade(g, w); return mudouForma(antes, w); }
+  }
+  const r = RAIO[m], q = w.esc;
 
   // envoltório
   if (ESFERAS.includes(m)) {
-    g.add(superficieCodigo(new THREE.SphereGeometry(r, 48, 32), 3, 1.5, w));
+    g.add(superficieCodigo(new THREE.SphereGeometry(r, 48, 32), 3 * q, 1.5 * q, w));
     const mt = linha(cor.accent, cor.claro ? .28 : .17);
     for (let i = 0; i < 6; i++) { const c = circulo(r, 0, mt); c.rotation.set(Math.PI / 2, 0, i / 6 * Math.PI); g.add(c); }
     for (const l of [-.75, -.4, 0, .4, .75]) g.add(circulo(r * Math.cos(l * 1.4), r * Math.sin(l * 1.4), mt));
@@ -1238,6 +1419,7 @@ function construir(m) {
     g.add(piso); w.aro.push(piso);
   }
   g.add(criarNucleo(m, w));
+  w.escNuc = q ** .7; w.nucleo.scale.setScalar(w.escNuc);         // o núcleo cresce menos que o globo e deixa espaço para as tabelas
 
   // ligações
   const rn = (alto ? 3.3 : 2.7) * (m === 'dns' ? 1.04 : 1);
@@ -1245,26 +1427,17 @@ function construir(m) {
     const a = w.pos[l.from], b = w.pos[l.to];
     if (!a || !b || (a.distanceTo(b) < .05 && a !== b)) continue;
     const fr = a.clone().setY(0).normalize(), lado = new THREE.Vector3(-fr.z, 0, fr.x);
-    const cv = a === b ? new THREE.CubicBezierCurve3(a, a.clone().addScaledVector(fr, 1.5).addScaledVector(lado, 1.7).setY(a.y + 1.3), a.clone().addScaledVector(fr, 1.5).addScaledVector(lado, -1.7).setY(a.y + 1.3), a) : m === 'bd' ? curvaBd(l, a, b) : curva(a, b, rn, no(l.to, m).layer === 'ip'), base = new THREE.Color(l.color);
-    if (cor.claro) base.multiplyScalar(.62);
-    const mt = new THREE.MeshBasicMaterial({ color: base, transparent: true, opacity: .5, depthWrite: false });
-    const tubo = new THREE.Mesh(new THREE.TubeGeometry(cv, cv.isLineCurve3 ? 1 : 28, .026, 6), mt); tubo.renderOrder = 1;
-    const comp = cv.getLength(), fim = Math.max(.6, 1 - .75 / comp), seta = new THREE.Mesh(new THREE.ConeGeometry(.11, .34, 10), mt);
-    seta.position.copy(cv.getPointAt(fim)); seta.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), cv.getTangentAt(fim)); seta.renderOrder = 1;
-    if (l.contem) seta.scale.setScalar(.7);
-    g.add(tubo, seta);
-    w.lig.push({ l, cv, mt, base, tubo, seta, vel: 1.5 / comp, fase: Math.random(), qtd: 3, aperto: 0, meio: new THREE.Vector3() });
+    const cv = a === b ? new THREE.CubicBezierCurve3(a, a.clone().addScaledVector(fr, 1.5).addScaledVector(lado, 1.7).setY(a.y + 1.3), a.clone().addScaledVector(fr, 1.5).addScaledVector(lado, -1.7).setY(a.y + 1.3), a) : m === 'bd' ? curvaBd(l, a, b) : curva(a, b, rn, no(l.to, m).layer === 'ip');
+    ligar(g, w, l, cv, q);
   }
-  const n = w.lig.length * PACOTES, geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  w.pac = new THREE.Points(geo, new THREE.PointsMaterial({ size: .36, map: texPonto(), vertexColors: true, transparent: true, depthWrite: false, blending: brilho() }));
-  w.pac.frustumCulled = false; w.pac.renderOrder = 2; g.add(w.pac);
+  criarPacotes(g, w, w.lig.length, .36 * q);
+  if (m === 'bd') return mudouForma(antes, w);
   if (m === est.modo) montarRotulos();
 }
 let poeira;
 function construirTudo() {
   lerCores();
+  abre = null;
   if (poeira) { poeira.geometry.dispose(); poeira.material.map.dispose(); poeira.material.dispose(); scene.remove(poeira); }
   const p = []; for (let i = 0; i < 420; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(13 + Math.random() * 26); p.push(v.x, v.y * .7, v.z); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -1276,8 +1449,9 @@ function construirTudo() {
 /* ---------- rótulos HTML do modo atual ---------- */
 function montarRotulos() {
   const w = mundo[est.modo], box = $('rotulos'), foco = document.activeElement?.dataset?.no;
-  box.replaceChildren();
+  box.replaceChildren(); box.classList.remove('perto');
   w.nos = {};
+  const maior = Math.max(1, ...dados.bancos.map(b => tabelasDe(b.id).length)), forma = est.modo === 'bd' && formaBd();
   for (const t of w.tags) box.append(t.el);
   for (const n of nosCena(est.modo)) {
     if (n.layer === 'center' || !w.pos[n.id]) continue;
@@ -1288,11 +1462,16 @@ function montarRotulos() {
     if (n.layer === 'banco') el.classList.add('banco');
     const sub = n.layer === 'banco' ? n.sub : est.modo === 'bd' ? nCol(n.colunas.length) : est.modo === 'lan' ? (n.nome ? n.ip || 'DHCP' : DISP[n.disp][0]) : est.modo !== 'dns' ? [n.sub, n.portas && ':' + lerPortas(n.portas).slice(0, 2).join(' :')].filter(Boolean).join(' · ') : ehIp(n) ? `${dnsDoIp(n.id).length} DNS` : resumo(n);
     el.innerHTML = `<span class="q">${svg(n.icon)}</span><span class="t"><b>${esc(n.label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
+    // na visão geral o ícone do banco cresce com a quantidade de tabelas; no banco aberto, os outros ficam pequenos
+    const e = n.layer !== 'banco' || !denso() ? 1 : forma === 'geral' ? 1 + .6 * Math.sqrt(tabelasDe(n.banco).length / maior) : .8, cel = !!w.grade && n.layer !== 'banco';
+    if (e !== 1) el.style.setProperty('--e', e.toFixed(2));
+    if (cel) { el.classList.add('cel'); el.title = n.label; el.innerHTML = `${svg('tabela')}<span class="t"><b>${esc(n.label)}</b><small>${esc(sub)}</small></span>`; }
     box.append(el);
-    const t = el.querySelector('.t');
-    w.nos[n.id] = { el, t, w: t.offsetWidth, h: t.offsetHeight, n, sub };
-    if (foco === n.id) el.focus();
+    w.nos[n.id] = { el, t: el.querySelector('.t'), n, sub, e, cel };
   }
+  for (const o of Object.values(w.nos)) { o.w = o.t.offsetWidth; o.h = o.t.offsetHeight; }      // mede tudo de uma vez: um só cálculo de layout
+  if (w.grade) for (const o of Object.values(w.nos)) if (o.cel) o.el.hidden = true;
+  if (foco) w.nos[foco]?.el.focus();
   marcar();
 }
 /* ---------- queda em onda ---------- */
@@ -1353,7 +1532,7 @@ function marcar() {
   document.querySelectorAll('.proto').forEach(e => e.remove());
   for (const id in w.nos) {
     const o = w.nos[id], c = o.el.classList;
-    if (af.has(id) && tempo - onda.em.get(chaveDe(id)) < .1 && !o.choque && !semMovimento()) { o.choque = true; const i = document.createElement('i'); i.className = 'choque'; i.onanimationend = () => i.remove(); o.el.append(i); }
+    if (af.has(id) && tempo - onda.em.get(chaveDe(id)) < .1 && !o.choque && !o.el.hidden && !semMovimento()) { o.choque = true; const i = document.createElement('i'); i.className = 'choque'; i.onanimationend = () => i.remove(); o.el.append(i); }
     if (!af.has(id)) o.choque = false;
     c.toggle('sel', id === s); c.toggle('caiu', origem(id)); c.toggle('afetado', af.has(id));
     o.el.setAttribute('aria-pressed', id === s);
@@ -1369,12 +1548,14 @@ function marcar() {
       if (peq && peq.textContent !== o.sub) { peq.textContent = o.sub; o.w = o.t.offsetWidth; }
     }
   }
+  const ruimL = l => l.pares ? l.pares.some(p => af.has(p.from) && af.has(p.to)) : af.has(l.from) && af.has(l.to);
+  if (w.grade) pintarGrade(w, af, s, toca, ruimL);
   const muitas = s && ligs.filter(l => l.label && toca(l)).length > 7;
   const traf = trafego(est.modo, f);
   for (const L of w.lig) {
     L.usuarios = traf.get(L.l.id) || 0; L.aperto = L.usuarios ? aperto(est.modo, L.l, f) : 0; L.qtd = L.usuarios ? bolinhas(L.usuarios) : traf.size ? 1 : 3;
-    const { from, to, label } = L.l, lig = s && toca(L.l);
-    const ruim = L.l.pares ? L.l.pares.some(p => af.has(p.from) && af.has(p.to)) : af.has(from) && af.has(to);
+    const { from, label } = L.l, lig = s && toca(L.l);
+    const ruim = ruimL(L.l);
     L.mt.color.set(ruim ? cor.danger : lig ? cor.amber : L.aperto ? [cor.amber, cor.danger][L.aperto - 1] : L.base);
     L.mt.opacity = ruim || lig ? .95 : s || q ? .12 : (cor.claro ? .6 : .5) * (L.l.contem ? .75 : 1);
     L.parada = ruim; L.fraca = (s || q) && !lig;
@@ -1400,7 +1581,36 @@ function medir() {
   if (a !== alto && !(movel() && ab)) { alto = a; MODOS.forEach(construir); }
 }
 /** Raio do núcleo em pixels na tela. */
-const raioTela = () => 2 * escala(est.modo) / (cam.dist * Math.tan(FOV * Math.PI / 360)) * H / 2;
+const raioTela = () => mundo[est.modo].grade ? 0 : 2 * escala(est.modo) * mundo[est.modo].escNuc / (cam.dist * Math.tan(FOV * Math.PI / 360)) * H / 2;
+const TAN = Math.tan(FOV * Math.PI / 360);
+/** Distância da câmera que enquadra a cena na área livre da tela, com zoom 1. */
+function distBase() {
+  const m = est.modo, w = mundo[m], lw = W - livre.l - livre.r, lh = Math.max(H - livre.t - livre.b, 160);
+  if (w.grade) return Math.max((w.grade.ly + 1) * H / (TAN * lh), (w.grade.lx + 1) * H / (TAN * lw));
+  const cresce = RAIO.bd - RAIO_BD, bd = m === 'bd';
+  const mh = ESFERAS.includes(m) ? 6.9 + (bd ? cresce : 0) : (m === 'arch' ? altura(5.4) : w.meia + altura(.9)) + (alto ? .6 : 1.2), mw = (alto ? 7.2 : 8.6) + (bd ? cresce * 1.3 : 0);
+  const d = Math.max(mh * H / (TAN * lh), mw * H / (TAN * lw)) + (alto ? 2 : 3.4);
+  if (!bd || formaBd() !== 'globo') return d;
+  const px = BD.respiro * Math.sqrt(tabelasNaCena().length / (2 * TAU));       // raio na tela que dá espaço para todas; se passar da tela, o globo é girado
+  return Math.min(d, Math.max(RAIO.bd * 1.35, Math.hypot(RAIO.bd, RAIO.bd * H / (2 * TAN * px))));
+}
+const pxUnidade = dist => H / (2 * TAN * dist);          // na grade: quantos px tem uma unidade
+const zoomLegivel = () => BD.legivel * 1.02 / (BD.cartao[0] * pxUnidade(distBase()));
+function limitesZoom() {
+  if (mundo[est.modo].grade) return [.8, Math.max(1, zoomLegivel() * BD.cartaoMax / BD.legivel)];
+  return [.55, est.modo === 'bd' && denso() ? Math.max(2.4, distBase() / (RAIO.bd * 1.2)) : 2.4];
+}
+/** Move a vista da grade sem deixar a borda passar do centro da tela. */
+function moverGrade(x, y, ja) {
+  const G = mundo.bd.grade, lim = (v, l) => Math.max(-l, Math.min(l, v)), ax = alvo.x, ay = alvo.y;
+  alvo.x = lim(ax + x, G.lx); alvo.y = lim(ay + y, G.ly);
+  if (ja) { cam.x += alvo.x - ax; cam.y += alvo.y - ay; }
+}
+/** Tabela da grade embaixo do ponto da tela, mesmo sem o nome visível. */
+function naGrade(x, y) {
+  const w = mundo.bd, u = 1 / pxUnidade(cam.dist), px = cam.x + (x - W / 2 + cam.ox) * u, py = cam.y - (y - H / 2 + cam.oy) * u;
+  return w.grade.ids.find(id => Math.abs(w.pos[id].x - px) < BD.vao[0] / 2 && Math.abs(w.pos[id].y - py) < BD.vao[1] / 2);
+}
 const V = new THREE.Vector3(), D = new THREE.Vector3(), tmpC = new THREE.Color();
 let ultimo = 0, quadro = 0, arrastando = false;
 /* Giro com inércia: ao soltar, a cena segue na velocidade do dedo e o atrito a para. */
@@ -1415,34 +1625,41 @@ function animar(ms) {
 }
 function passo(dt, direto = false) {
   tempo += dt; quadro++;
-  const m = est.modo, w = mundo[m], esfera = ESFERAS.includes(m), sel = marcado(), g = grupos[m], parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const m = est.modo, w = mundo[m], esfera = ESFERAS.includes(m), grade = w.grade, sel = marcado(), g = grupos[m], parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
   if (onda.prox <= tempo && !est.tela) marcar();
   if (!arrastando && !direto && (giro.t || giro.p)) {
-    alvo.theta += giro.t * dt; alvo.phi = limitarPhi(alvo.phi + giro.p * dt);
+    if (grade) { const u = dt / pxUnidade(cam.dist); moverGrade(-giro.t * u, giro.p * u, true); }
+    else { alvo.theta += giro.t * dt; alvo.phi = limitarPhi(alvo.phi + giro.p * dt); }
     const freio = Math.exp(-ATRITO * dt); giro.t *= freio; giro.p *= freio;
-    if (Math.hypot(giro.t, giro.p) < .03) pararGiro();
+    if (Math.hypot(giro.t, giro.p) < (grade ? 12 : .03)) pararGiro();
   }
-  if (ui.girar && !arrastando && !sel && !est.quedas.length) alvo.theta += dt * .1;
+  if (ui.girar && !grade && !arrastando && !sel && !est.quedas.length) alvo.theta += dt * .1;
   const k = parado || direto ? 1 : 1 - Math.exp(-dt * 6.5);
-  cam.theta += (alvo.theta - cam.theta) * k; cam.phi += (alvo.phi - cam.phi) * k; cam.zoom += (alvo.zoom - cam.zoom) * k;
+  // na grade a câmera fica de frente e só anda; fora dela, volta a olhar para o centro
+  cam.theta += ((grade ? Math.round(cam.theta / TAU) * TAU : alvo.theta) - cam.theta) * k; cam.phi += ((grade ? Math.PI / 2 : alvo.phi) - cam.phi) * k; cam.zoom = grade ? alvo.zoom : cam.zoom + (alvo.zoom - cam.zoom) * k;
+  cam.x += ((grade ? alvo.x : 0) - cam.x) * k; cam.y += ((grade ? alvo.y : 0) - cam.y) * k;
 
   // enquadra o volume na área livre da tela
-  const lw = W - livre.l - livre.r, lh = Math.max(H - livre.t - livre.b, 160), t = Math.tan(FOV * Math.PI / 360);
-  const mh = esfera ? 6.9 : (m === 'arch' ? altura(5.4) : w.meia + altura(.9)) + (alto ? .6 : 1.2), mw = alto ? 7.2 : 8.6;
-  const dist = Math.max(mh * H / (t * lh), mw * H / (t * lw)) + (alto ? 2 : 3.4);
-  cam.dist += (dist / cam.zoom - cam.dist) * k;
+  cam.dist += (distBase() / cam.zoom - cam.dist) * k;
   cam.ox += ((livre.r - livre.l) / 2 - cam.ox) * k; cam.oy += ((livre.b - livre.t) / 2 - cam.oy) * k;
   const s = Math.sin(cam.phi);
-  camera.position.set(cam.dist * s * Math.sin(cam.theta), cam.dist * Math.cos(cam.phi), cam.dist * s * Math.cos(cam.theta));
-  camera.lookAt(0, 0, 0);
+  camera.position.set(cam.x + cam.dist * s * Math.sin(cam.theta), cam.y + cam.dist * Math.cos(cam.phi), cam.dist * s * Math.cos(cam.theta));
+  camera.lookAt(cam.x, cam.y, 0);
   camera.setViewOffset(W, H, cam.ox, cam.oy, W, H);
   camera.updateMatrixWorld();
 
   // materialização ao trocar de modo
   intro = Math.min(1, intro + dt / .9);
-  const e = 1 - Math.pow(1 - intro, 4);
-  g.scale.set(1, Math.max(.02, e), 1); g.updateMatrixWorld();
+  let e = 1 - Math.pow(1 - intro, 4);
+  g.scale.set(1, Math.max(.02, e), 1); g.position.set(0, 0, 0);
+  if (abre && m === 'bd') {                    // abrir um banco: o globo cresce de onde ele estava; voltar: o caminho contrário
+    abre.t += dt / BD.abrir;
+    if (abre.t >= 1 || parado || direto) abre = null;
+    else { const q = 1 - (1 - abre.t) ** 3; g.scale.multiplyScalar(abre.s + (1 - abre.s) * q); g.position.copy(abre.de).multiplyScalar(1 - q); e *= abre.t; }
+  }
+  g.updateMatrixWorld();
+  const naTela = v => v.applyMatrix4(g.matrixWorld).project(camera);
 
   // ambiente
   if (!parado) {
@@ -1451,16 +1668,18 @@ function passo(dt, direto = false) {
     w.aro?.forEach((o, i) => { o.rotation.y += dt * (i % 2 ? -.03 : .04); });
     poeira.rotation.y += dt * .008;
   }
+  poeira.scale.setScalar(m === 'bd' && !grade ? w.esc : grade ? Math.max(1, cam.dist / 20) : 1);
 
   // nós
+  if (grade) nosGrade(w, e, sel, naTela);
   if (esfera) D.copy(camera.position).normalize(); else D.set(camera.position.x, 0, camera.position.z).normalize();
   const oculto = {}, fila = [], rNuc = raioTela(), cx = W / 2 - cam.ox, cy = H / 2 - cam.oy;
   const perto = o => ui.nucleo && Math.hypot(o.x - cx, o.y - cy) < rNuc + 8;
-  for (const id in w.nos) {
+  if (!grade) for (const id in w.nos) {
     const o = w.nos[id], p = w.pos[id];
     const f = (esfera ? p.dot(D) : p.x * D.x + p.z * D.z) / RAIO[m];
     oculto[id] = ui.fundo && f < 0;
-    V.copy(p); V.y *= g.scale.y; V.project(camera);
+    naTela(V.copy(p));
     o.x = (V.x * .5 + .5) * W; o.y = (-V.y * .5 + .5) * H; o.f = f;
     const vis = !oculto[id] && V.z < 1;
     o.el.style.transform = `translate(${(o.x - 22).toFixed(1)}px,${(o.y - 22).toFixed(1)}px)`;
@@ -1475,13 +1694,13 @@ function passo(dt, direto = false) {
   const caixaNuc = m !== 'dns' && ui.nucleo && [cx - rNuc, cy - rNuc * .34, cx + rNuc, cy + rNuc * .34], cruza = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   // esconde textos que se sobrepõem, dando prioridade ao que está na frente
   if (quadro % 6 === 0) {
-    const caixas = fila.map(o => [o.x - 18, o.y - 18, o.x + 18, o.y + 18, o]);
+    const caixas = fila.map(o => [o.x - 18 * o.e, o.y - 18 * o.e, o.x + 18 * o.e, o.y + 18 * o.e, o]);
     if (caixaIp) caixas.push(caixaIp);
     fila.sort((a, b) => (b.n.id === sel) - (a.n.id === sel) || (a.apagado ? 1 : 0) - (b.apagado ? 1 : 0) || (b.n.layer === 'banco') - (a.n.layer === 'banco') || b.f - a.f);
     for (const o of fila) {
       const dx = Math.max(6 + o.w / 2 - o.x, 0) - Math.max(o.x + o.w / 2 + 6 - W, 0);   // não deixa o texto sair da tela
       if (o.dx !== dx) o.t.style.marginLeft = (o.dx = dx) + 'px';
-      const c = [o.x + dx - o.w / 2, o.y + 22, o.x + dx + o.w / 2, o.y + 22 + o.h, o];
+      const c = [o.x + dx - o.w / 2, o.y + 22 * o.e, o.x + dx + o.w / 2, o.y + 22 * o.e + o.h, o];
       const bate = (o.f < 0 && (perto(o) || (caixaNuc && cruza(c, caixaNuc)))) || caixas.some(q => q[4] !== o && c[0] < q[2] && c[2] > q[0] && c[1] < q[3] && c[3] > q[1]);
       o.semT = bate && o.n.id !== sel;
       o.el.classList.toggle('sem-t', o.semT);
@@ -1520,7 +1739,7 @@ function passo(dt, direto = false) {
       for (let j = 0; j < PACOTES; j++) { L.cv.getPoint(Math.min(1, t + j * .035), V); pa.setXYZ(i * PACOTES + j, V.x, V.y, V.z); ca.setXYZ(i * PACOTES + j, tmpC.r, tmpC.g, tmpC.b); }
     }
     if (L.chip) {
-      V.copy(L.meio); V.y *= g.scale.y; V.project(camera);
+      naTela(V.copy(L.meio));
       L.chip.style.transform = `translate(${((V.x * .5 + .5) * W).toFixed(1)}px,${((-V.y * .5 + .5) * H).toFixed(1)}px) translate(-50%,-50%)`;
       L.chip.style.visibility = vis ? '' : 'hidden';
     }
@@ -1529,13 +1748,50 @@ function passo(dt, direto = false) {
   renderer.render(scene, camera);
 }
 
+/** Nomes na grade: de perto, todos os que estão na tela; de longe, só os das tabelas com mais ligações, sem um cobrir o outro. */
+function nosGrade(w, e, sel, naTela) {
+  const G = w.grade, px = pxUnidade(cam.dist) * grupos.bd.scale.x, cw = BD.cartao[0] * px, ch = BD.cartao[1] * px, perto = cw >= BD.legivel, box = $('rotulos');
+  const vista = [cam.x, cam.y, cam.dist, cam.theta, cam.phi, cam.ox, cam.oy].map(v => v.toFixed(3)).join() + e + W + ',' + H + px, muda = vista !== G.vista;
+  if (!muda && !G.falta) return;                // câmera parada: nada a refazer
+  G.vista = vista; if (muda) G.falta = true;
+  box.classList.toggle('perto', perto);
+  if (perto && G.cw !== cw) { G.cw = cw; box.style.setProperty('--cw', cw.toFixed(1) + 'px'); box.style.setProperty('--ch', ch.toFixed(1) + 'px'); }
+  const fila = [];
+  for (const id in w.nos) {
+    const o = w.nos[id]; naTela(V.copy(w.pos[id])); o.x = (V.x * .5 + .5) * W; o.y = (-V.y * .5 + .5) * H; o.f = 0;
+    o.dentro = V.z < 1 && o.x > -cw / 2 && o.x < W + cw / 2 && o.y > -ch / 2 && o.y < H + ch / 2;
+    if (o.cel && o.dentro) fila.push(o);
+  }
+  if (quadro % 6 === 0 || est.tela) {            // escolhe quem aparece
+    G.falta = false;
+    const longe = o => Math.hypot(o.x - W / 2 + cam.ox, o.y - H / 2 + cam.oy), peso = o => (o.n.id === sel ? 1e6 : 0) + (sel && !o.apagado ? 1e3 : 0) + (G.grau[o.n.id] || 0), caixas = [];
+    for (const o of Object.values(w.nos)) if (!o.cel && o.dentro) caixas.push([o.x - Math.max(20, o.w / 2), o.y - 20, o.x + Math.max(20, o.w / 2), o.y + 60]);
+    fila.sort((a, b) => peso(b) - peso(a) || longe(a) - longe(b)); if (perto) fila.sort((a, b) => (b.n.id === sel) - (a.n.id === sel) || longe(a) - longe(b));
+    let n = 0; const max = perto ? BD.rotulos : BD.rotulosLonge, mostra = new Set();
+    for (const o of fila) {
+      if (n >= max) break;
+      const l = Math.max(22, Math.min(110, o.w / 2) + 7) + 3, c = [o.x - l, o.y - 15, o.x + l, o.y + 15];
+      if (!perto && caixas.some(q => c[0] < q[2] && c[2] > q[0] && c[1] < q[3] && c[3] > q[1])) continue;
+      if (!perto) caixas.push(c); n++; mostra.add(o);
+    }
+    for (const o of Object.values(w.nos)) if (o.cel && o.el.hidden === mostra.has(o)) o.el.hidden = !mostra.has(o);
+  }
+  for (const o of Object.values(w.nos)) {
+    if (o.el.hidden) continue;
+    o.el.style.transform = o.cel ? `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px) translate(-50%,-50%)` : `translate(${(o.x - 22).toFixed(1)}px,${(o.y - 22).toFixed(1)}px)`;
+    o.el.style.opacity = ((o.apagado ? .35 : 1) * e).toFixed(2); o.el.style.visibility = o.dentro || !o.cel ? '' : 'hidden';
+  }
+}
+
 /* ============================================================
    6. NAVEGAÇÃO
    ============================================================ */
 function irModo(m, id = null) {
-  const mudou = m !== est.modo;
+  const mudou = m !== est.modo, deBd = mudou && est.modo === 'bd' && denso();
   est.modo = m;
-  if (m === 'bd' && id && !mundo.bd.pos[id]) verTodos();
+  if (m === 'bd' && id) revelar(id);
+  if (deBd) { pararGiro(); alvo.zoom = 1; alvo.theta = voltaCurta(alvo.theta); }         // o zoom da grade não serve para os outros modos
+  if (mudou && m === 'bd' && denso()) enquadrarBd();
   for (const x of MODOS) grupos[x].visible = x === m;
   if (mudou) { intro = 0; $('varre').classList.remove('vai'); void $('varre').offsetWidth; $('varre').classList.add('vai'); }
   if (m !== 'arch') est.via = null;
@@ -1545,9 +1801,11 @@ function irModo(m, id = null) {
 function selecionar(id) {
   est.foco = est.modo === 'bd' && dados.bancos.find(b => idBanco(b.id) === id)?.id || '';
   est.sel = id && no(id) ? id : null;
-  if (marcado() && !mundo[est.modo].pos[id] && est.modo === 'bd') verTodos();
+  if (marcado() && est.modo === 'bd') revelar(id);
   const p = mundo[est.modo].pos[marcado()];
-  if (p && p.lengthSq() > .01) {
+  if (p && mundo[est.modo].grade) {
+    pararGiro(); alvo.zoom = Math.max(alvo.zoom, zoomLegivel()); alvo.x = p.x; alvo.y = p.y;
+  } else if (p && p.lengthSq() > .01) {
     pararGiro();                               // gira a câmera até o nó, pelo caminho mais curto
     const a = Math.atan2(p.x, p.z) - .38;
     alvo.theta = cam.theta + Math.atan2(Math.sin(a - cam.theta), Math.cos(a - cam.theta));
@@ -1556,6 +1814,10 @@ function selecionar(id) {
   marcar();
 }
 function tocarNo(id) {
+  if (est.modo === 'bd' && !no(id) && denso()) {
+    const b = id.slice(idBanco('').length); if (b === bancoAberto() || !bancoDe(b)) return;
+    est.fm = null; return verBanco(b, null, est.painel && !movel() ? 'bd' : null);
+  }
   if (est.modo === 'bd' && !no(id)) { est.fm = null; selecionar(id); return est.foco && abrirPainel('bd'); }
   const n = no(id); if (!n) return;
   // Bolha DNS com o painel fechado: atalho direto para o cilindro.
@@ -1599,12 +1861,17 @@ function alternar(p) {
   if (p === 'no' && !est.sel) { est.aba = 'editar'; selecionar(dados.nodes[est.modo].find(n => n.layer !== 'center')?.id || dados.nodes[est.modo][0]?.id); }
   abrirPainel(p);
 }
-const zoom = f => { alvo.zoom = Math.max(.55, Math.min(2.4, alvo.zoom * f)); };
-function recentrar() { pararGiro(); Object.assign(alvo, { theta: cam.theta + Math.atan2(Math.sin(.55 - cam.theta), Math.cos(.55 - cam.theta)), phi: 1.2, zoom: 1 }); }
+/** Aproxima ou afasta. Na grade, o ponto (x, y) da tela fica parado. */
+function zoom(f, x = W / 2 - cam.ox, y = H / 2 - cam.oy) {
+  const [min, max] = limitesZoom(), z = Math.max(min, Math.min(max, alvo.zoom * f));
+  if (mundo[est.modo].grade) { const d = distBase(), u = 1 / pxUnidade(d / alvo.zoom) - 1 / pxUnidade(d / z); moverGrade((x - W / 2 + cam.ox) * u, -(y - H / 2 + cam.oy) * u); }
+  alvo.zoom = z;
+}
+function recentrar() { pararGiro(); if (mundo[est.modo].grade) return Object.assign(alvo, { x: 0, y: 0, zoom: 1 }); Object.assign(alvo, { theta: cam.theta + Math.atan2(Math.sin(.55 - cam.theta), Math.cos(.55 - cam.theta)), phi: 1.2, zoom: 1 }); }
 
 $('abas').innerHTML = MODOS.map(m => `<button role="tab" data-modo="${m}">${svg(CFG[m].icone)}${CFG[m].nome}</button>`).join('');
 $('rail').innerHTML = FERR.map((f, i) => f ? `<button data-f="${i}" id="f-${f[0]}" aria-label="${f[1]}" class="${f[3] ? 'so-web' : ''}">${svg(f[0])}</button>` : '<hr>').join('');
-$('abas').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.modo !== est.modo) { if (['no', ...SUBPAINEIS].includes(est.painel)) est.painel = null; if (est.banco || est.volta) verTodos(); irModo(b.dataset.modo); } };
+$('abas').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.modo !== est.modo) { if (['no', ...SUBPAINEIS].includes(est.painel)) est.painel = null; if (denso()) est.volta = null; else if (est.banco || est.volta) verTodos(); irModo(b.dataset.modo); } };
 $('rail').onclick = e => { const b = e.target.closest('button'); if (b) FERR[b.dataset.f][2](); };
 $('b-novo').innerHTML = svg('novo') + '<span>Novo nó</span>';
 $('b-novo').onclick = () => ACOES.novo();
@@ -1622,7 +1889,7 @@ function toast(msg, acao, ms) {
 
 function pintarTudo() {
   document.documentElement.dataset.tema = ui.tema;
-  $('m-nome').textContent = dados.meta.brand; $('m-modo').textContent = CFG[est.modo].nome;
+  $('m-nome').textContent = dados.meta.brand; $('m-modo').textContent = CFG[est.modo].nome + (est.modo === 'bd' && denso() && bancoAberto() ? ` · ${bancoDe(bancoAberto()).nome}` : '');
   document.querySelectorAll('#abas button').forEach(b => b.setAttribute('aria-selected', b.dataset.modo === est.modo));
   $('l-nos').textContent = dados.nodes[est.modo].length + (est.modo === 'bd' ? dados.bancos.length : 0); $('l-lig').textContent = dados.links[est.modo].length;
   const av = diagnostico().filter(d => d.tipo === 'aviso').length;
@@ -1638,10 +1905,10 @@ function pintarTudo() {
   $('quedas').hidden = !nq || est.limpo || (movel() && !!est.painel);
   if (nq) $('q-ver').innerHTML = `${svg('alerta')}${nq} ${nq > 1 ? 'quedas' : 'queda'} · ${na} ${na === 1 ? 'afetado' : 'afetados'}`;
   const v = est.modo === 'arch' && viaNo();
-  const vb = est.modo === 'bd' && est.banco && (no(est.volta?.id, est.volta?.modo || 'arch')?.label || 'Todos os bancos');
-  $('via').hidden = !(v || vb) || (movel() && !!est.painel); if (v || vb) $('via').innerHTML = svg('volta') + esc(vb || v.label);
+  const vb = est.modo === 'bd' && est.banco && (est.volta || !denso() || dados.bancos.length > 1) && (no(est.volta?.id, est.volta?.modo || 'arch')?.label || 'Todos os bancos');
+  $('via').hidden = !(v || vb) || (movel() && !!est.painel); if (v || vb) { $('via').innerHTML = svg('volta') + esc(vb || v.label) + (vb ? `<b>${esc(bancoDe(est.banco).nome)}</b>` : ''); $('via').setAttribute('aria-label', `Voltar para ${vb || v.label}`); }
   document.body.classList.toggle('limpo', est.limpo); $('sai').hidden = !est.limpo;
-  $('vazio').hidden = est.limpo || !!est.painel || (est.modo === 'bd' ? tabelasNaCena() : dados.nodes[est.modo]).some(n => n.layer !== 'center');
+  $('vazio').hidden = est.limpo || !!est.painel || (est.modo === 'bd' && formaBd() === 'geral') || (est.modo === 'bd' ? tabelasNaCena() : dados.nodes[est.modo]).some(n => n.layer !== 'center');
   $('vazio').firstChild.textContent = { arch: 'Nenhum nó', dns: 'Nenhum DNS', lan: 'Nenhum host', bd: dados.bancos.length ? 'Nenhuma tabela' : 'Nenhum banco' }[est.modo] + ' aqui ainda. Toque em ';
   $('painel').classList.toggle('aberto', !!est.painel);
   $('painel').classList.toggle('tela', ['exibir', 'pin', 'inicio'].includes(est.painel));
@@ -1884,7 +2151,7 @@ const VISTAS = {
       inst: () => ['Instalar o app', pwa, instalado() ? nota('O app já está instalado e funciona sem internet.') : EH_PWA ? `${nota('Fica na tela inicial, abre em tela cheia e funciona sem internet.')}${convite ? '<button class="bt p" data-a="instalar">Instalar app</button>' : `<p>${/iPhone|iPad/.test(navigator.userAgent) ? 'No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.' : 'Abra o menu do navegador e toque em Instalar app ou Adicionar à tela inicial.'}</p>`}` : `<p>Este é o arquivo avulso, que não pode ser instalado.</p>${nota('Para instalar, abra https://celsoalmeidalf.github.io/ArqTI/ ou coloque a pasta do app no seu servidor, por HTTPS ou localhost.')}`, volta],
       apar: () => ['Aparência', 'Tema e efeitos', `<section><h3>Tema</h3>${seg([['escuro', 'Escuro'], ['claro', 'Claro']], ui.tema, 'tema')}</section>
         <section><h3>Cena</h3><div>${chave('girar', 'Rotação automática', ui.girar)}${chave('fundo', 'Ocultar o fundo', ui.fundo)}${chave('nucleo', 'Núcleo', ui.nucleo)}${chave('fluxo', 'Fluxo de dados', ui.fluxo)}${chave('codigo', 'Chuva de código', ui.codigo)}</div><p class="nota">O fluxo mostra mais bolinhas onde passam mais usuários. Perto do limite do servidor, ele fica lento e muda de cor.</p></section>
-        <button class="bt" data-a="apresentar">Apresentar sem menus</button>${movel() ? '' : `<section><h3>Atalhos do teclado</h3>${nota('1 a 4 trocam o modo, setas giram, N cria, Ctrl+K busca, Ctrl+Z desfaz, P apresenta, Esc fecha.')}</section>`}`, volta],
+        <button class="bt" data-a="apresentar">Apresentar sem menus</button>${movel() ? '' : `<section><h3>Atalhos do teclado</h3>${nota('1 a 4 trocam o modo, setas giram ou andam na grade, N cria, Ctrl+K busca, Ctrl+Z desfaz, P apresenta, Esc fecha ou volta.')}</section>`}`, volta],
       dados: () => ['Backup', `${lerIndice().lista.length} no aparelho`, `${nota('Os projetos ficam só neste navegador. Exporte para guardar ou levar a outro aparelho.')}<button class="bt p" data-a="backup">Exportar todos</button><button class="bt" data-a="importar">Importar</button><p class="erro" id="p-erro" role="alert"></p>`, volta],
       sobre: () => ['Sobre o app', APP.nome, `<div class="sobre">${LOGO_SVG}<div><b>${APP.nome}</b><span>Versão ${APP.versao} · ${APP.data}</span></div></div><p>${APP.descricao}</p>
         <dl><dt>Nome</dt><dd>${APP.nome}</dd><dt>Versão</dt><dd>${APP.versao}</dd><dt>Data</dt><dd>${APP.data}</dd><dt>Criado por</dt><dd>Systekna</dd><dt>Privacidade</dt><dd>Nada é enviado. Os dados ficam neste aparelho.</dd><dt>Biblioteca 3D</dt><dd>Three.js r${THREE.REVISION}, licença MIT</dd></dl>`, volta]
@@ -2234,7 +2501,7 @@ function aoMudarCampo(t) {
   else if (d.c === 'queda') { const k = chaveDe(est.sel); est.quedas = t.checked ? [...est.quedas, k] : est.quedas.filter(x => x !== k); marcar(); pintarTudo(); }
   else if (d.c) {
     ui[d.c] = t.checked; salvarUi();
-    for (const m of MODOS) { mostrarNucleo(m); mundo[m].codigo.visible = ui.codigo; }
+    for (const m of MODOS) { mostrarNucleo(m); if (mundo[m].codigo) mundo[m].codigo.visible = ui.codigo; }
   } else if (d.n) {
     if (d.n === 'label' && !v) { toast('O rótulo não pode ficar vazio'); return pintarPainel(); }
     if (d.n === 'portas' && lerPortas(v).some(p => !portaValida(p))) { toast('Cada porta vai de 1 a 65535'); return pintarPainel(); }
@@ -2286,7 +2553,15 @@ function foto() {
   for (const t of mundo[est.modo].tags) if (!t.tapa) x.fillText(t.el.textContent, alto ? 12 : t.tx - 8, alto ? t.py + 12 : t.ty + 4);
   x.textAlign = 'center';
   for (const o of Object.values(mundo[est.modo].nos).sort((a, b) => a.f - b.f)) {
-    if (o.el.style.visibility === 'hidden') continue;
+    if (o.el.hidden || o.el.style.visibility === 'hidden') continue;
+    if (o.cel) {                                 // grade: o cartão já está no 3D, falta só o nome
+      const perto = $('rotulos').classList.contains('perto'), max = perto ? mundo.bd.grade.cw - 20 : 220;
+      x.globalAlpha = +o.el.style.opacity; x.font = '600 13px "Roboto Variable",sans-serif';
+      if (!perto) { const l = Math.min(max, o.w) + 12; x.fillStyle = cor.bg; x.globalAlpha *= .8; x.fillRect(o.x - l / 2, o.y - 11, l, 22); x.globalAlpha = +o.el.style.opacity; }
+      x.fillStyle = cor.text; x.fillText(o.n.label, o.x, o.y + (perto ? -2 : 4), max);
+      if (perto) { x.fillStyle = cor.muted; x.font = '400 12px "Roboto Mono Variable",monospace'; x.fillText(o.sub, o.x, o.y + 14, max); }
+      continue;
+    }
     const cr = getComputedStyle(o.el).color; x.globalAlpha = +o.el.style.opacity;
     x.fillStyle = cor.surface; x.strokeStyle = cr; x.lineWidth = 1.5; x.beginPath();
     [[-18, -18], [9, -18], [18, -9], [18, 18], [-9, 18], [-18, 9]].forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](o.x + a, o.y + b)); x.closePath(); x.fill(); x.stroke();
@@ -2472,7 +2747,7 @@ function fotosRelatorio(modos) {
       est.modo = m; for (const x of MODOS) grupos[x].visible = x === m;
       medir(); montarRotulos(); intro = 1;
       const ex = m === 'dns' && ips()[1], pe = ex && mundo.dns.pos[ex.id];     // com vários IPs, gira para o segundo não ficar atrás do núcleo
-      Object.assign(alvo, { theta: pe ? Math.atan2(pe.x, pe.z) + 1.1 : m === 'lan' ? .26 : .55, phi: 1.2, zoom: 1 }); Object.assign(cam, alvo);
+      Object.assign(alvo, { theta: pe ? Math.atan2(pe.x, pe.z) + 1.1 : m === 'lan' ? .26 : .55, phi: 1.2, zoom: 1, x: 0, y: 0 }); Object.assign(cam, alvo);
       for (let i = 0; i < 8; i++) passo(.001, true);
       r[m] = foto().toDataURL('image/jpeg', .88);
     }
@@ -2480,7 +2755,7 @@ function fotosRelatorio(modos) {
     Object.assign(est, g, { tela: null }); Object.assign(ui, u); Object.assign(cam, c); Object.assign(alvo, a);
     document.documentElement.dataset.tema = ui.tema; renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     medir(); alto = eraAlto; construirTudo(); for (const x of MODOS) grupos[x].visible = x === est.modo;
-    montarRotulos(); pintarTudo();
+    montarRotulos(); pintarTudo(); Object.assign(cam, c); Object.assign(alvo, a); abre = null;         // refazer o globo reenquadra: volta para onde a pessoa estava
   }
   return r;
 }
@@ -2812,15 +3087,32 @@ const nomeTab = t => { const b = bancoDe(t.banco); return dados.bancos.length > 
 const lugar = b => { const [m, id] = b.onde.split('|'), n = b.onde && no(id, m); return n ? (m === 'lan' ? nomeHost(n) : n.label) : ''; };
 /** Colunas que outra tabela pode referenciar: a chave primária simples e as únicas. */
 const referenciaveis = t => { const pk = t.colunas.filter(c => c.pk); return [...(pk.length === 1 ? pk : []), ...t.colunas.filter(c => c.uq && !(pk.length === 1 && c.pk))]; };
-/** Tabelas na cena: todas, ou as de um banco e as que se ligam a ele. */
+/** Com muitas tabelas, a visão geral mostra só os bancos e um abre por vez. */
+const denso = () => dados.nodes.bd.length >= BD.denso;
+/** Banco aberto na cena. Com um banco só e muitas tabelas, ele já abre direto. */
+const bancoAberto = () => est.banco || (denso() && dados.bancos.length === 1 ? dados.bancos[0].id : '');
+/** Forma da cena: 'tudo' e 'foco' (um banco e as tabelas ligadas a ele) com poucas tabelas; 'geral', 'globo' e 'grade' com muitas. */
+function formaBd() {
+  const b = bancoAberto(); if (!denso()) return b ? 'foco' : 'tudo';
+  return !b ? 'geral' : tabelasDe(b).length > BD.grade ? 'grade' : 'globo';
+}
+/** Pares [tabela do banco aberto, outro banco] das ligações que saem dele ou chegam nele. */
+function ligadasA() {
+  const b = bancoAberto(), r = [];
+  for (const l of dados.links.bd) { const x = no(l.from, 'bd').banco, y = no(l.to, 'bd').banco; if (x !== y && x === b) r.push([l.from, y]); else if (x !== y && y === b) r.push([l.to, x]); }
+  return r;
+}
+/** Tabelas na cena: todas, ou as de um banco e as que se ligam a ele. Com muitas tabelas, só as do banco aberto. */
 function tabelasNaCena() {
+  if (denso()) return bancoAberto() ? tabelasDe(bancoAberto()) : [];
   if (!est.banco) return dados.nodes.bd;
   const ids = new Set(tabelasDe(est.banco).map(t => t.id)), v = new Set(ids);
   for (const l of dados.links.bd) { if (ids.has(l.from)) v.add(l.to); if (ids.has(l.to)) v.add(l.from); }
   return dados.nodes.bd.filter(t => v.has(t.id));
 }
-/** Bancos na cena: todos, ou o escolhido e os que têm tabelas ligadas a ele. */
+/** Bancos na cena: todos, ou o escolhido e os que têm tabelas ligadas a ele. Com muitas tabelas, o banco aberto é a própria cena e só os outros viram nós. */
 function bancosNaCena() {
+  if (denso() && bancoAberto()) { const o = new Set(ligadasA().map(x => x[1])); return dados.bancos.filter(b => o.has(b.id)); }
   const v = new Set(tabelasNaCena().map(t => t.banco));
   return dados.bancos.filter(b => !est.banco || b.id === est.banco || v.has(b.id));
 }
@@ -2832,19 +3124,26 @@ const nosCena = m => m !== 'bd' ? dados.nodes[m] : [...bancosNaCena().map(b => (
 function ligCena(m) {
   if (m !== 'bd') return dados.links[m];
   const cena = tabelasNaCena(), v = new Set(cena.map(t => t.id)), entre = {};
-  const r = cena.map(t => ({ id: 'tem:' + t.id, from: idBanco(t.banco), to: t.id, label: '', color: '#38bdf8', contem: true }));
+  const muitas = denso(), aberto = muitas && bancoAberto(), r = muitas ? [] : cena.map(t => ({ id: 'tem:' + t.id, from: idBanco(t.banco), to: t.id, label: '', color: '#38bdf8', contem: true }));
   for (const l of dados.links.bd) {
-    if (!v.has(l.from) || !v.has(l.to)) continue;
-    if (!cruza(l)) { r.push(l); continue; }
-    const from = idBanco(no(l.from, 'bd').banco), to = idBanco(no(l.to, 'bd').banco);
+    const x = no(l.from, 'bd').banco, y = no(l.to, 'bd').banco;
+    if (muitas && x !== y ? aberto && aberto !== x && aberto !== y : !v.has(l.from) || !v.has(l.to)) continue;
+    if (x === y) { r.push(l); continue; }
+    const from = aberto === x ? l.from : idBanco(x), to = aberto === y ? l.to : idBanco(y);      // no banco aberto, a ligação sai da tabela
     (entre[from + '>' + to] ||= { id: from + '>' + to, from, to, color: COR_CRUZA, pares: [] }).pares.push(l);
   }
   for (const e of Object.values(entre)) r.push({ ...e, label: e.pares.length > 1 ? `${e.pares.length} ligações` : e.pares[0].label });
   return r;
 }
-/** Abre um banco no globo, a partir do serviço ou do servidor. */
-function verBanco(id, volta = null) {
-  est.banco = id; est.volta = volta; est.painel = movel() ? null : 'bd';
+/** Garante que um item apareça na cena: abre o banco da tabela ou volta para a visão com todos. */
+function revelar(id) {
+  if (mundo.bd.pos[id]) return;
+  const t = no(id, 'bd'); if (!denso() || !t) return verTodos();
+  est.banco = t.banco; est.volta = null; construir('bd');
+}
+/** Abre um banco no globo, a partir da visão geral, do serviço ou do servidor. */
+function verBanco(id, volta = null, painel = movel() ? null : 'bd') {
+  est.banco = id; est.volta = volta; est.painel = painel;
   construir('bd'); irModo('bd');
 }
 function verTodos() { est.banco = ''; est.volta = null; construir('bd'); }
@@ -2940,13 +3239,13 @@ Object.assign(VISTAS, {
   bd() {
     const nt = dados.nodes.bd.length, nb = dados.bancos.length;
     if (!nb) return ['Bancos de dados', 'Nenhum banco ainda', '<p>Crie um banco, monte as tabelas com as colunas e ligue umas às outras, inclusive entre bancos diferentes.</p><button class="bt p" data-a="novoBanco">Criar banco de dados</button>'];
-    const um = est.foco || est.banco, l = um ? [bancoDe(um)] : dados.bancos, fora = um ? dados.links.bd.filter(x => cruza(x) && [x.from, x.to].some(i => no(i, 'bd').banco === um)) : [];
+    const um = est.foco || bancoAberto(), l = um ? [bancoDe(um)] : dados.bancos, fora = um ? dados.links.bd.filter(x => cruza(x) && [x.from, x.to].some(i => no(i, 'bd').banco === um)) : [];
     return ['Bancos de dados', `${nTab(nt)} em ${nb} ${nb === 1 ? 'banco' : 'bancos'}`, `<div class="par"><button class="bt p" data-a="novo">Nova tabela</button><button class="bt" data-a="novoBanco">Novo banco</button></div>
       ${um && nb > 1 ? '<button class="bt" data-a="todosBancos">Mostrar todos os bancos</button>' : ''}
       ${l.map(b => `<section><div class="gr"><h3>${esc(b.nome)}<small>${[SGBD[b.sgbd], lugar(b) && `em ${esc(lugar(b))}`].filter(Boolean).join(' · ')}</small></h3><button class="bt" data-a="editarBanco" data-v="${esc(b.id)}">Editar banco</button></div>
         ${b.sub ? `<p class="nota">${esc(b.sub)}</p>` : ''}
         ${tabelasDe(b.id).length ? `<ul class="lista">${tabelasDe(b.id).map(itemTab).join('')}</ul>` : '<p class="nota">Nenhuma tabela neste banco.</p>'}
-        <div class="par">${!est.banco && nb > 1 ? `<button class="bt" data-a="soBanco" data-v="${esc(b.id)}">Ver só este</button>` : ''}<button class="bt" data-a="verSql" data-v="${esc(b.id)}">Gerar SQL</button></div></section>`).join('')}
+        <div class="par">${!bancoAberto() && nb > 1 ? `<button class="bt" data-a="soBanco" data-v="${esc(b.id)}">Ver só este</button>` : ''}<button class="bt" data-a="verSql" data-v="${esc(b.id)}">Gerar SQL</button></div></section>`).join('')}
       ${fora.length ? `<section><h3>Ligações com outros bancos</h3><ul class="lista cols">${fora.map(x => { const a = no(x.from, 'bd'), b = no(x.to, 'bd'); return `<li><button data-a="ir" data-m="bd" data-v="${esc(a.banco === um ? a.id : b.id)}">${svg('tabela')}<span>${esc(nomeTab(a))}<small>aponta para ${esc(nomeTab(b))}</small></span><em>${x.label}</em></button></li>`; }).join('')}</ul></section>` : ''}
       <button class="bt" data-a="relatorio" data-v="bd">Relatório de bancos em PDF</button>`];
   },
@@ -3127,10 +3426,12 @@ addEventListener('pointermove', e => {
   const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; andou += Math.abs(dx) + Math.abs(dy);
   if (dedos.size === 2) {
     const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (pinca) zoom(d / pinca); pinca = d; pararGiro();
+    if (mundo[est.modo].grade) { const u = .5 / pxUnidade(cam.dist); moverGrade(-dx * u, dy * u, true); }      // os dois dedos também arrastam a grade
+    if (pinca) zoom(d / pinca, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinca = d; pararGiro();
   } else if (andou > 6) {
-    alvo.theta -= dx * .007; alvo.phi = limitarPhi(alvo.phi - dy * .007);
-    const s = Math.max((e.timeStamp - giro.em) / 1000, .004), v = d => Math.max(-GIRO_MAX, Math.min(GIRO_MAX, -d * .007 / s)), novo = s > .1;
+    const grade = mundo[est.modo].grade, [k, max] = grade ? [1, 2600] : [-.007, GIRO_MAX];      // na grade, a inércia é em px por segundo
+    if (grade) { const u = 1 / pxUnidade(cam.dist); moverGrade(-dx * u, dy * u, true); } else { alvo.theta -= dx * .007; alvo.phi = limitarPhi(alvo.phi - dy * .007); }
+    const s = Math.max((e.timeStamp - giro.em) / 1000, .004), v = d => Math.max(-max, Math.min(max, d * k / s)), novo = s > .1;
     giro.t = novo ? 0 : giro.t * .6 + v(dx) * .4; giro.p = novo ? 0 : giro.p * .6 + v(dy) * .4; giro.em = e.timeStamp;
   }
 });
@@ -3142,15 +3443,17 @@ palco.addEventListener('click', e => {
   if (b) return tocarNo(b.dataset.no);
   const x = W / 2 - cam.ox, y = H / 2 - cam.oy, r = raioTela();
   if (ui.nucleo && Math.hypot(e.clientX - x, e.clientY - y) < r) return tocarNucleo();
+  const t = mundo[est.modo].grade && naGrade(e.clientX, e.clientY); if (t) return tocarNo(t);
   if (est.painel || est.sel) fecharPainel();
 });
-palco.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0011)); }, { passive: false });
+palco.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0011), e.clientX, e.clientY); }, { passive: false });
 
 $('painel').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id.startsWith('z-')) ACOES.zerar(); if (e.key === 'Enter' && e.target.id.startsWith('pin-')) ACOES.confirmarPin(); if (e.key === 'Enter' && e.target.matches('input[data-f]:not([type=checkbox])')) { e.preventDefault(); ACOES[SALVA_X[est.painel]]?.(); } if (e.key === 'Enter' && e.target.matches('input[data-r],input[data-h],input[data-g]')) { e.preventDefault(); ACOES[e.target.dataset.r ? 'salvarDns' : e.target.dataset.h ? 'salvarHost' : 'salvarRede'](); } });
 addEventListener('keydown', e => {
   const ctrl = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
   if (travado || !k) return;                              // teclado do Android e preenchimento automático mandam eventos sem tecla
   if (ctrl && k === 'k') { e.preventDefault(); return abrirPainel('busca'); }
+  if (k === 'escape' && !est.limpo && !est.painel && !marcado() && est.modo === 'bd' && !$('via').hidden) return $('via').click();      // nada para fechar: volta para todos os bancos
   if (k === 'escape') return est.limpo ? apresentar(false) : fecharPainel();
   if (e.target.matches('input,select,textarea')) return;
   if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); return refazer(); }
@@ -3160,6 +3463,7 @@ addEventListener('keydown', e => {
   else if (k === 'n' && !est.limpo) { e.preventDefault(); ACOES.novo(); }
   else if (k === 'p') apresentar(!est.limpo);
   else if (k === '+' || k === '=') zoom(1.18); else if (k === '-') zoom(1 / 1.18);
+  else if (k.startsWith('arrow') && mundo[est.modo].grade) { const u = 140 / pxUnidade(cam.dist); moverGrade({ arrowleft: -u, arrowright: u }[k] || 0, { arrowup: u, arrowdown: -u }[k] || 0); }
   else if (k === 'arrowleft') alvo.theta -= .2; else if (k === 'arrowright') alvo.theta += .2;
   else if (k === 'arrowup') alvo.phi = Math.max(.28, alvo.phi - .12); else if (k === 'arrowdown') alvo.phi = Math.min(2.86, alvo.phi + .12);
 });
