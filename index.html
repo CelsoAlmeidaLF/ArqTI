@@ -348,7 +348,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.6', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.7.7', data: '29/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -3681,7 +3681,25 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
               return obj;
             })
           }
-        : { nos: (dados.nodes[est.modo] || []).map(mapearNo) };
+        : est.modo === 'dns'
+          ? {
+              registros_dns: (dados.nodes.dns || []).map(r => {
+                const obj = { nome: r.label || r.id };
+                if (r.tipo) obj.tipo = r.tipo;
+                else if (ehIp?.(r)) obj.tipo = 'IP';
+                if (r.ip) obj.ip = r.ip;
+                if (r.alvo || r.target) obj.destino = r.alvo || r.target;
+                if (r.sub) obj.descricao = r.sub;
+                if (r.ttl) obj.ttl = r.ttl;
+                if (r.prio !== undefined && r.prio !== '') obj.prioridade = r.prio;
+                if (r.targetArch) {
+                  const s = (dados.nodes.arch || []).find(a => a.id === r.targetArch);
+                  obj.servico_arquitetura = s ? s.label : r.targetArch;
+                }
+                return obj;
+              })
+            }
+          : { nos: (dados.nodes[est.modo] || []).map(mapearNo) };
       code.textContent = fmt === 'yaml' ? toYaml(p) : JSON.stringify(p, null, 2);
       bJson.style.opacity = fmt === 'json' ? '1' : '.45';
       bYaml.style.opacity = fmt === 'yaml' ? '1' : '.45';
