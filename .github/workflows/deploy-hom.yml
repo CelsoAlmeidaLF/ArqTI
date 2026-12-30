@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -20,40 +18,56 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout prod (main)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: main
           path: prod-src
 
       - name: Checkout hom
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: hom
           path: hom-src
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
 
-      - name: Montar artefato combinado (Prod na raiz + Hom 3D em /hom/)
+      - name: Montar artefato (main na raiz e app 3D da hom em /hom/)
         run: |
-          mkdir -p site/hom
-          if [ -f prod-src/angular.json ]; then
-            cd prod-src && npm install --legacy-peer-deps && npx ng build --base-href /ArqTI/ && cd ..
-            cp -r prod-src/dist/*/browser/* site/
+          set -euo pipefail
+          copiar() { mkdir -p "$2"; cp "$1"/index.html "$1"/manifest.webmanifest "$1"/sw.js "$1"/icone-*.png "$1"/.nojekyll "$2"/; }
+          # Provisório: enquanto a main não tiver a versão com CSP, a raiz continua com o Angular, como já está no ar.
+          # Quando a hom for para a main, a raiz passa sozinha ao app 3D, e o trecho do Angular pode sair.
+          if [ -f prod-src/tools/csp.mjs ]; then
+            copiar prod-src site
           else
-            cp -r prod-src/* site/ || true
+            (cd prod-src && npm install --legacy-peer-deps && npx ng build --base-href /ArqTI/)
+            mkdir -p site
+            cp -r prod-src/dist/*/browser/* site/
           fi
-          cp hom-src/index.html hom-src/manifest.webmanifest hom-src/sw.js hom-src/icone-*.png site/hom/ 2>/dev/null || true
-          rm -rf site/hom/.git site/.git
+          copiar hom-src site/hom
+
+      - name: Conferir a CSP
+        run: |
+          for t in hom-src/tools/csp.mjs prod-src/tools/csp.mjs tools/csp.mjs; do
+            [ -f "$t" ] || continue
+            find site -name index.html -print0 | xargs -0 -r -n1 node "$t" --verificar
+            break
+          done
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: site
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -62,4 +76,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

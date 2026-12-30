@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -20,42 +18,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout prod (main)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: main
           path: prod-src
 
       - name: Checkout hom
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: hom
           path: hom-src
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Montar artefato combinado (Prod na raiz + Hom em /hom/)
+      - name: Montar artefato (app 3D da main na raiz e da hom em /hom/)
         run: |
-          mkdir -p site/hom
-          if [ -f prod-src/angular.json ]; then
-            cd prod-src && npm install --legacy-peer-deps && npx ng build --base-href /ArqTI/ && cd ..
-            cp -r prod-src/dist/*/browser/* site/
-          else
-            cp -r prod-src/* site/ || true
-          fi
-          if [ -f hom-src/angular.json ]; then
-            cd hom-src && npm install --legacy-peer-deps && npx ng build --base-href /ArqTI/hom/ && cd ..
-            cp -r hom-src/dist/*/browser/* site/hom/
-          fi
+          # O app oficial é o 3D, em arquivos prontos. O Angular (src/) fica no repositório e não é publicado.
+          set -euo pipefail
+          for par in prod-src:site hom-src:site/hom; do
+            de="${par%%:*}" para="${par#*:}"
+            mkdir -p "$para"
+            cp "$de"/index.html "$de"/manifest.webmanifest "$de"/sw.js "$de"/icone-*.png "$de"/.nojekyll "$para"/
+          done
+
+      - name: Conferir a CSP
+        run: |
+          for t in hom-src/tools/csp.mjs prod-src/tools/csp.mjs tools/csp.mjs; do
+            [ -f "$t" ] || continue
+            find site -name index.html -print0 | xargs -0 -r -n1 node "$t" --verificar
+            break
+          done
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: site
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -64,4 +66,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

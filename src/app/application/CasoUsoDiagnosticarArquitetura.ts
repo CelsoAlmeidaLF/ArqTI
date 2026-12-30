@@ -36,7 +36,8 @@ export class CasoUsoDiagnosticarArquitetura {
       const limiteSeguro = this._calculador.CalcularLimiteUsuarios(capacidade, 'Memoria', 85);
       const usuarios = Number(capacidade.Usuarios) || 0;
 
-      if (usuarios > limiteSeguro && limiteSeguro > 0) {
+      // limite 0: a memória não basta nem para o sistema ligado, então qualquer demanda é crítica
+      if (Number(capacidade.Memoria) > 0 && usuarios > limiteSeguro) {
         alertas.push({
           Severidade: 'critico',
           Mensagem: `Demanda de ${usuarios} usuários excede o limite seguro de memória (${limiteSeguro}).`

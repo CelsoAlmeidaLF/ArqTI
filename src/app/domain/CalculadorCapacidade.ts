@@ -32,9 +32,10 @@ interface IPerfilConsumo {
  */
 export class CalculadorCapacidade {
   private readonly _perfis: Readonly<Record<PerfilCarga, IPerfilConsumo>> = Object.freeze({
-    leve: Object.freeze({ Processador: 0.015, Memoria: 0.04, Disco: 3, Banda: 0.15 }),
-    moderado: Object.freeze({ Processador: 0.03, Memoria: 0.075, Disco: 8, Banda: 0.4 }),
-    pesado: Object.freeze({ Processador: 0.06, Memoria: 0.15, Disco: 20, Banda: 1.0 })
+    // os mesmos de CAP_PERFIS no index.html (app oficial); test/capacidade.test.mjs confere
+    leve: Object.freeze({ Processador: 0.008, Memoria: 0.006, Disco: 5, Banda: 0.35 }),
+    moderado: Object.freeze({ Processador: 0.0158, Memoria: 0.01, Disco: 20, Banda: 0.8 }),
+    pesado: Object.freeze({ Processador: 0.03, Memoria: 0.018, Disco: 120, Banda: 2.5 })
   });
 
   private readonly _baseSistema: Readonly<Record<'Processador' | 'Memoria' | 'Disco', number>> = Object.freeze({

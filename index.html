@@ -2,6 +2,7 @@
 <html lang="pt-BR" data-tema="escuro">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Vku+VpI2fsjHDQ+6YjYzf0KKg5Rrr11jk9IM9+m/NNU=' 'sha256-XoOSY6P7fLQ0jKax1dtSTIfNcaffJzhM9yH6SYHfAJM='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://olinda.bcb.gov.br; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ArqTI</title>
 <meta name="description" content="Visualizador e editor 3D de arquitetura de TI em português: cilindro de camadas com APIs e bancos, bolha de registros DNS e rede LAN.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -183,6 +184,9 @@ h3{font:600 14px/1.3 var(--body);color:var(--text)}
 .campo{display:grid;gap:5px;font-size:14px;color:var(--muted)}
 textarea{resize:vertical;padding:10px 12px!important;line-height:1.45}
 .campo textarea,.campo input,.campo select,.lig select,.busca{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line-forte);border-radius:0;background:var(--surface);color:var(--text);font-size:16px}
+.senha{position:relative}
+.senha .campo input{padding-right:48px}
+.olho{position:absolute;right:0;bottom:0;width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--muted);cursor:pointer}
 select{appearance:none;-webkit-appearance:none;padding-right:34px!important;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)!important;background-size:6px 6px!important;background-position:right 18px center,right 12px center!important;background-repeat:no-repeat!important}
 option{background:var(--surface);color:var(--text)}
 .bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line-forte);background:none;font-weight:600;font-size:14px;color:var(--text)}
@@ -230,6 +234,11 @@ input[type=range].faixa{width:100%;height:44px;min-height:0;padding:0;border:0;b
 #sai{position:fixed;z-index:9;right:16px;top:calc(16px + env(safe-area-inset-top))}
 #falha{position:fixed;inset:0;z-index:30;display:grid;place-content:center;gap:8px;padding:32px;text-align:center;background:var(--bg)}
 body.limpo :is(#quedas,#b-novo,#abas,#rail,#leitura,#painel,#via){display:none}
+body.so-leitura :is(#b-novo,#f-desfazer,#f-refazer){display:none!important}
+#leitura #f-modo{min-width:44px;justify-content:center;color:var(--text)}
+.p-modo{display:none}
+@media(max-height:520px){.p-modo{display:grid}}
+@media(max-width:1024px){#painel.tela .p-modo{display:grid}}
 
 @media(min-width:1025px) and (max-width:1240px){body:has(#painel.aberto) #abas{left:200px;transform:none}}
 @media(max-width:1024px),(max-height:520px){
@@ -245,7 +254,7 @@ body.limpo :is(#quedas,#b-novo,#abas,#rail,#leitura,#painel,#via){display:none}
   #rail hr,#rail .so-web{display:none}
   #rail button{width:min(46px,(100vw - 12px)/7)}
   #rail button::after{content:none}
-  #marca{max-width:calc(100vw - 186px)} #marca div{min-width:0} #marca :is(h1,p){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #marca{max-width:calc(100vw - 232px)} #marca div{min-width:0} #marca :is(h1,p){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #leitura{left:auto;right:6px;bottom:auto;top:calc(8px + env(safe-area-inset-top))}
   #leitura span{display:none}
   #painel{left:0;right:0;top:auto;bottom:0;width:auto;height:56%;padding-bottom:env(safe-area-inset-bottom);transform:translateY(105%);clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,0 100%)}
@@ -303,7 +312,7 @@ body.limpo :is(#quedas,#b-novo,#abas,#rail,#leitura,#painel,#via){display:none}
 <button id="via" class="hud" hidden></button>
 <div id="quedas" class="hud" hidden><button id="q-ver"></button><button id="q-fim" aria-label="Encerrar simulação"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div id="rail" class="hud" role="toolbar" aria-label="Ferramentas"></div>
-<div id="leitura"><span><b id="l-nos">0</b> nós</span><span><b id="l-lig">0</b> ligações</span><button id="l-diag"></button><button id="f-exibir" aria-label="Configurações" title="Configurações"></button></div>
+<div id="leitura"><span><b id="l-nos">0</b> nós</span><span><b id="l-lig">0</b> ligações</span><button id="l-diag"></button><button id="f-modo"></button><button id="f-exibir" aria-label="Configurações" title="Configurações"></button></div>
 
 <p id="vazio" hidden>Nenhum nó aqui ainda. Toque em <b>Novo nó</b> para começar.</p>
 <button id="b-novo"></button>
@@ -318,7 +327,7 @@ body.limpo :is(#quedas,#b-novo,#abas,#rail,#leitura,#painel,#via){display:none}
 <div id="cofre" hidden role="dialog" aria-modal="true" aria-label="Aplicativo bloqueado">
   <div class="hud cx">
     <svg viewBox="0 0 24 24" class="i" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></svg>
-    <form id="c-form"><h2>ArqTI bloqueado</h2><button type="button" class="bt p" id="c-bio" hidden><svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M12 11v3a8 8 0 0 1-1.500 5M8 13v-2a4 4 0 0 1 8 0v2a13 13 0 0 1-1.500 7M4.500 14v-3a7.5 7.5 0 0 1 15 0v3.500"/></svg>Usar biometria</button><label class="campo">PIN<input id="c-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></label><p class="erro" id="c-erro" role="alert"></p><button class="bt p" id="c-abrir">Abrir</button><button type="button" class="bt lk" id="c-esqueci">Esqueci o PIN</button></form>
+    <form id="c-form"><h2>ArqTI bloqueado</h2><button type="button" class="bt p" id="c-bio" hidden><svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M12 11v3a8 8 0 0 1-1.500 5M8 13v-2a4 4 0 0 1 8 0v2a13 13 0 0 1-1.500 7M4.500 14v-3a7.5 7.5 0 0 1 15 0v3.500"/></svg>Usar biometria</button><div class="senha"><label class="campo">PIN ou frase<input id="c-pin" type="password" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" class="olho" data-olho="c-pin" aria-label="Mostrar senha"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.750 10.750 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.750 10.750 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div><p class="erro" id="c-erro" role="alert"></p><button class="bt p" id="c-abrir">Abrir</button><button type="button" class="bt lk" id="c-esqueci">Esqueci o PIN</button></form>
     <div id="c-perdi" hidden><h2>Esqueceu o PIN?</h2><p class="nota">Sem o PIN os projetos não podem ser recuperados. Você pode apagar tudo e importar um backup que tenha exportado.</p><button class="bt" id="c-voltar">Voltar</button><button class="bt r" id="c-apagar">Apagar todos os projetos</button></div>
   </div>
 </div>
@@ -350,7 +359,7 @@ const KEYS = {
   tentativas: 'pvdmei_3d_tentativas_v1'
 };
 const APP = {
-  nome: 'ArqTI', versao: '4.7.9', data: '29/12/2026',
+  nome: 'ArqTI', versao: '4.10.0', data: '30/12/2026',
   descricao: 'Visualizador e editor 3D para desenhar a arquitetura de sistemas, os registros DNS, a rede local e os bancos de dados, ligar tudo entre si, simular quedas e calcular a capacidade e o custo dos servidores.'
 };
 const TAU = Math.PI * 2;
@@ -405,15 +414,18 @@ const ESPEC = { cpu: ['vcpu', 1024], ram: ['ram', 8192], disco: ['disco', 100000
 const MOEDAS = [['BRL', 'R$ (real)'], ['USD', 'US$ (dólar)']];
 const CARGAS = [['', 'Não calcular'], ['usuarios', 'Pelos usuários simultâneos'], ['valores', 'Informar os valores']];
 const numOk = (v, max) => typeof v === 'number' && v > 0 && v <= max ? v : 0;
-/** Lê número digitado à brasileira: 1.234,56, 0,5 ou 0.5. Vazio vale 0; texto inválido vale NaN. */
+/** Lê número digitado: 1.234,56 ou 1,234.56, 0,5 ou 0.5. Vazio vale 0; texto inválido ou ambíguo vale NaN. */
 function lerNum(v) {
   v = String(v ?? '').trim(); if (!v) return 0;
-  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, '');
+  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(v)) v = v.replace(/\./g, '').replace(',', '.');
+  else if (/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(v)) v = v.replace(/,/g, '');
+  else if (/^\d+,\d+$/.test(v)) v = v.replace(',', '.');
   return /^\d+(\.\d+)?$/.test(v) ? +v : NaN;
 }
 const numCampo = v => v ? String(v).replace('.', ',') : '';
 const sanearCarga = c => ({ tipo: CARGAS.some(x => x[0] === c?.tipo) ? c.tipo : '', usuarios: Number.isInteger(c?.usuarios) && c.usuarios > 0 && c.usuarios <= CAP_MAX ? c.usuarios : 0, perfil: Object.hasOwn(CAP_PERFIS, c?.perfil) ? c.perfil : 'moderado', cpu: numOk(c?.cpu, 1024), ram: numOk(c?.ram, 8192), disco: numOk(c?.disco, 1000000) });
-const sanearCustos = l => (Array.isArray(l) ? l : []).slice(0, 200).filter(c => numOk(c?.valor, CUSTO_MAX)).map(c => ({ id: txt(c.id, 60) || novoId('cst'), nome: txt(c.nome, 60) || 'Sem nome', valor: c.valor, moeda: c.moeda === 'USD' ? 'USD' : 'BRL' }));
+const MAX_REDES = 16, MAX_CUSTOS = 200;
+const sanearCustos = l => (Array.isArray(l) ? l : []).slice(0, MAX_CUSTOS).filter(c => numOk(c?.valor, CUSTO_MAX)).map(c => ({ id: txt(c.id, 60) || novoId('cst'), nome: txt(c.nome, 60) || 'Sem nome', valor: c.valor, moeda: c.moeda === 'USD' ? 'USD' : 'BRL' }));
 const sanearCambio = c => ({ valor: numOk(c?.valor, 1000), data: /^\d{4}-\d{2}-\d{2}$/.test(c?.data) ? c.data : '' });
 
 /** Quanto a demanda consome: vCPU, GB de memória, GB de disco e TB de banda por mês. */
@@ -472,9 +484,12 @@ const UI_ICONS = {
   digital: '<path d="M12 11v3a8 8 0 0 1-1.500 5M8 13v-2a4 4 0 0 1 8 0v2a13 13 0 0 1-1.500 7M4.500 14v-3a7.500 7.500 0 0 1 15 0v3.500"/>',
   seta: '<path d="m9 5 7 7-7 7"/>',
   capacidade: '<path d="M4 19a9 9 0 1 1 16 0M12 15l4-5"/><circle cx="12" cy="15" r="1.500"/>',
-  volta: '<path d="M19 12H5M11 6l-6 6 6 6"/>'
+  volta: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  olho: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.750 10.750 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.750 10.750 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  olhoNao: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.750 10.750 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.750 10.750 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>'
 };
 const svg = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${UI_ICONS[k] || ICONS[k] || ICONS.server}</svg>`;
+const LOGO_SVG = document.querySelector('#marca svg').outerHTML;
 
 const META_PADRAO = { brand: 'Systekna', dns: 'pvdmei.systekna.com.br', ip: '172.67.184.20', lanGateway: '192.168.2.1' };
 
@@ -538,7 +553,7 @@ const deB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const bytes = s => new TextEncoder().encode(s);
 
 async function derivar(pin, salt, iter) {
-  const base = await crypto.subtle.importKey('raw', bytes(pin), 'PBKDF2', false, ['deriveKey']);
+  const base = await crypto.subtle.importKey('raw', bytes(pin.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 const importar = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -554,8 +569,28 @@ const chavesGuardadas = () => Object.keys(localStorage).filter(protegida);
 async function registroPin(pin, raw) {
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), iter = 600000;
   const d = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await derivar(pin, salt, iter), raw);
-  return JSON.stringify({ v: 1, iter, salt: b64(salt), iv: b64(iv), chave: b64(d) });
+  return JSON.stringify({ v: 1, iter, salt: b64(salt), iv: b64(iv), chave: b64(d), ...(/\D/.test(pin) && { frase: 1 }) });
 }
+const soNumeros = () => { try { return !JSON.parse(lerCru(KEYS.pin)).frase; } catch { return false; } };
+const PIN_MIN = 8, PIN_MIN_NUMEROS = 10, PIN_MAX = 128;
+/** Por que um PIN ou frase nova não serve; vazio quando serve. Quem já tem PIN curto continua abrindo. */
+function pinFraco(p) {
+  const n = [...p].length;
+  if (n < PIN_MIN) return `Use pelo menos ${PIN_MIN} caracteres.`;
+  if (n > PIN_MAX) return `Use no máximo ${PIN_MAX} caracteres.`;
+  if (/^\d+$/.test(p) && n < PIN_MIN_NUMEROS) return `Só com números, use pelo menos ${PIN_MIN_NUMEROS}. Melhor ainda: uma frase com letras, números e símbolos.`;
+  if (/^(.)\1+$/u.test(p) || '012345678901234567890'.includes(p) || '987654321098765432109'.includes(p)) return 'É fácil de adivinhar. Evite repetições e sequências.';
+  return '';
+}
+const AVISO_ESPERA = 'A espera entre erros só vale dentro do app: quem copiar os dados deste aparelho pode testar senhas fora dele, sem espera. O que protege é uma frase longa, difícil de adivinhar.';
+/** Campo de senha com o botão de mostrar. */
+const campoSenha = (id, rotulo, numerico) => `<div class="senha"><label class="campo">${rotulo}<input id="${id}" type="password"${numerico ? ' inputmode="numeric"' : ''} maxlength="${PIN_MAX}" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" class="olho" data-olho="${id}" aria-label="Mostrar senha">${svg('olho')}</button></div>`;
+function verSenha(botao, ver) {
+  $(botao.dataset.olho).type = ver ? 'text' : 'password';
+  botao.innerHTML = svg(ver ? 'olhoNao' : 'olho'); botao.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-olho]'); if (b) verSenha(b, $(b.dataset.olho).type === 'password'); });
+
 /** Devolve a chave dos dados, ou null se o PIN estiver errado. */
 async function abrirChave(pin) {
   const r = JSON.parse(lerCru(KEYS.pin)), kek = await derivar(pin, deB64(r.salt), r.iter);
@@ -669,8 +704,15 @@ const DISP = {
 };
 const CONEXOES = [['LAN', 'Não informada'], ['Cabo', 'Cabo'], ['Wi-Fi', 'Wi-Fi'], ['Fibra', 'Fibra'], ['VPN', 'VPN']];
 const ipNum = s => { const p = ipv4(s); return p ? p.reduce((t, x) => t * 256 + x, 0) : null; };
-const lerPortas = v => [...new Set(String(v ?? '').split(/[^\d]+/).filter(Boolean))];
+/** Portas de um serviço: 80, 8080-8085, 53/udp. */
+const lerPortas = v => [...new Set((String(v ?? '').match(/\d+(\s*-\s*\d+)?(\s*\/\s*(tcp|udp)(?![a-z]))?/gi) || []).map(p => p.replace(/\s+/g, '').toLowerCase()))];
+/** Separa em faixa e protocolo; null quando a porta não vai de 1 a 65535. */
+const partesPorta = p => { const [faixaP, proto = ''] = p.split('/'), [a, b = a] = faixaP.split('-'); return portaValida(a) && portaValida(b) && +a <= +b ? { ini: +a, fim: +b, proto } : null; };
 const numIp = n => [24, 16, 8, 0].map(b => Math.floor(n / 2 ** b) % 256).join('.');
+/** Endereço que existe na Internet. Fora: privado, loopback, link-local, CGNAT, multicast, reservado e broadcast.
+    As faixas de documentação (203.0.113.0/24 e parecidas) são aceitas, porque servem de exemplo. */
+const IP_NAO_PUBLICO = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15', '224.0.0.0/3'];
+const ipPublico = ip => { const n = ipNum(ip); return n !== null && !IP_NAO_PUBLICO.some(c => { const [base, bits] = c.split('/'), tam = 2 ** (32 - bits); return n >= ipNum(base) && n < ipNum(base) + tam; }); };
 /** Tira a máscara de um IP digitado como 192.168.2.10/24. */
 const soIp = s => String(s ?? '').trim().replace(/\s*\/\s*[\d.]*$/, '');
 /** Lê uma faixa como 192.168.2.0/24 ou 192.168.2.0/255.255.255.0. */
@@ -685,25 +727,39 @@ function faixa(s) {
 /** Endereço que um host pode usar: dentro da faixa, sem o de rede e o de broadcast. */
 const naFaixa = (ip, f) => { const n = ipNum(ip); return !!f && n !== null && n > f.ini && n < f.fim; };
 const macLimpo = s => { const x = String(s).replace(/[^0-9a-f]/gi, ''); return /^[0-9a-f:.\-\s]+$/i.test(s) && x.length === 12 ? x.toUpperCase().match(/../g).join(':') : null; };
+const WAN_PRINCIPAL = 'A Internet (0.0.0.0/0) não pode ser a rede principal: o núcleo do cilindro é o gateway da sua rede local.';
 function sanearRedes(lista, gateway) {
   const vistos = new Set(), ip = v => ipv4(v)?.join('.') || '';
-  const r = (Array.isArray(lista) ? lista : []).filter(x => x?.id && !vistos.has(String(x.id)) && vistos.add(String(x.id))).slice(0, 16).map(x => ({
+  const r = (Array.isArray(lista) ? lista : []).filter(x => x?.id && !vistos.has(String(x.id)) && vistos.add(String(x.id))).slice(0, MAX_REDES).map(x => ({
     id: txt(x.id, 60), nome: txt(x.nome, 40) || 'Rede', cidr: x.tipo === 'wan' || x.cidr === '0.0.0.0/0' ? '0.0.0.0/0' : (faixa(x.cidr)?.texto || ''), gateway: ip(x.gateway), dns1: ip(x.dns1), dns2: ip(x.dns2),
     dhcpIni: ip(x.dhcpIni), dhcpFim: ip(x.dhcpFim), vlan: /^\d{1,4}$/.test(x.vlan) && +x.vlan >= 1 && +x.vlan <= 4094 ? String(+x.vlan) : '',
     tipo: x.tipo === 'wan' || x.cidr === '0.0.0.0/0' ? 'wan' : 'lan'
   }));
-  if (!r.length) r.push({ id: 'rede_principal', nome: 'Rede principal', cidr: '', gateway: '', dns1: '', dns2: '', dhcpIni: '', dhcpFim: '', vlan: '' });
-  r[0].gateway = ip(gateway);                    // o núcleo do cilindro é o gateway da primeira rede
+  if (!r.length) r.push({ id: 'rede_principal', nome: 'Rede principal', cidr: '', gateway: '', dns1: '', dns2: '', dhcpIni: '', dhcpFim: '', vlan: '', tipo: 'lan' });
+  let gw = ip(gateway);
+  const local = r.findIndex(x => x.tipo !== 'wan');
+  if (local > 0) { r.unshift(...r.splice(local, 1)); gw = r[0].gateway || gw; }     // WAN no topo (dado antigo ou importado): a primeira LAN assume
+  r[0].gateway = gw;                              // o núcleo do cilindro é o gateway da primeira rede
   if (!r[0].cidr && r[0].gateway) r[0].cidr = faixa(r[0].gateway + '/24').texto;
   return r;
 }
 
+/* Nomes que todo objeto JavaScript já tem (como __proto__ e constructor) não servem de id: quebram os mapas da cena.
+   O id e as referências a ele ganham o mesmo prefixo, então nada se perde. */
+const idSeguro = v => v != null && (String(v) === 'prototype' || String(v) in Object.prototype) ? `id-${v}` : v;
+const CHAVES_ID = ['id', 'from', 'to', 'de', 'para', 'rede', 'banco', 'targetArch', 'host'];
+const semReservados = bruto => bruto && JSON.parse(JSON.stringify(bruto), (k, v) =>
+  CHAVES_ID.includes(k) ? idSeguro(v)
+    : k === 'hosts' && Array.isArray(v) ? v.map(idSeguro)
+    : k === 'onde' && typeof v === 'string' ? v.split('|').map(idSeguro).join('|') : v);
 /** Aceita dados salvos ou importados e devolve só o que é válido. */
 function sanear(bruto) {
+  bruto = semReservados(bruto);
   const pn = nosPadrao(), pl = ligacoesPadrao();
   const r = { meta: { ...META_PADRAO }, nodes: {}, links: {}, redes: [], bancos: [], capacidade: sanearCap(bruto?.capacidade), custos: sanearCustos(bruto?.custos), cambio: sanearCambio(bruto?.cambio) };
   for (const k in META_PADRAO) if (bruto?.meta?.[k]) r.meta[k] = txt(bruto.meta[k]);
   r.redes = sanearRedes(bruto?.redes, r.meta.lanGateway);
+  if (r.redes[0].gateway && r.redes[0].gateway !== ipv4(r.meta.lanGateway)?.join('.')) r.meta.lanGateway = r.redes[0].gateway;
   for (const m of ['arch', 'dns', 'lan']) {
     const vistos = new Set(), camadas = CFG[m].camadas.map(c => c[0]);
     let temCentro = m === 'arch';
@@ -713,13 +769,13 @@ function sanear(bruto) {
       if (layer === 'center' && !temCentro) temCentro = true;
       else if (!camadas.includes(layer)) layer = CFG[m].padrao;
       if (m === 'dns' && layer === 'orbit' && ipValido(n.label)) layer = 'ip';     // rótulo numérico é um IP, não um nome
-      const reg = m === 'dns' && layer === 'orbit' ? { tipo: TIPOS[n.tipo] ? n.tipo : '', porta: portaValida(n.porta) ? String(+n.porta) : '', valor: txt(n.valor, 2000) } : {};
+      const reg = m === 'dns' && layer === 'orbit' ? { tipo: Object.hasOwn(TIPOS, n.tipo) ? n.tipo : '', porta: portaValida(n.porta) ? String(+n.porta) : '', valor: txt(n.valor, 2000) } : {};
       // "A → clientes" das versões antigas repetia tipo e destino, que agora têm campo próprio
       const sub = m === 'dns' ? txt(n.sub).replace(/^(A|AAAA|CNAME|MX|TXT) → \S+$/, '') : txt(n.sub);
       if (m === 'lan' && layer === 'host') {
         const antigo = n.nome === undefined;     // versões 1.x e 2.0 guardavam só o rótulo
         const nome = txt(antigo ? (ipv4(n.label) ? '' : n.label) : n.nome, 60), ip = v => ipv4(v)?.join('.') || '', end = ip(antigo ? (ipv4(n.label) ? n.label : n.sub) : n.ip);
-        const disp = DISP[n.disp] ? n.disp : { server: 'servidor', shield: 'firewall', db: 'nas', cpu: 'iot' }[n.icon] || 'pc';
+        const disp = Object.hasOwn(DISP, n.disp) ? n.disp : ({ server: 'servidor', shield: 'firewall', db: 'nas', cpu: 'iot' })[String(n.icon)] || 'pc';
         return {
           id: txt(n.id, 60), label: nome || end || 'Sem nome', nome, ip: end, disp, layer, icon: DISP[disp][1],
           rede: r.redes.some(x => x.id === n.rede) ? n.rede : r.redes[0].id, atrib: ['fixo', 'dhcp'].includes(n.atrib) ? n.atrib : '',
@@ -728,7 +784,7 @@ function sanear(bruto) {
           sub: antigo && (/^(Anel (Superior|Inferior)|Host|Personalizado)$/.test(n.sub) || ipv4(n.sub)) ? '' : txt(n.sub)
         };
       }
-      return { id: txt(n.id, 60), label: txt(n.label) || 'Sem nome', sub, layer, ...reg, ...(m === 'arch' && { tech: txt(n.tech, 80), portas: lerPortas(n.portas).filter(portaValida).slice(0, 20).join(', '), hosts: Array.isArray(n.hosts) ? [...new Set(n.hosts.map(String))] : [], carga: sanearCarga(n.carga) }), icon: ICONS[n.icon] ? n.icon : 'server', ...(n.targetArch && { targetArch: txt(n.targetArch, 60) }) };
+      return { id: txt(n.id, 60), label: txt(n.label) || 'Sem nome', sub, layer, ...reg, ...(m === 'dns' && layer !== 'orbit' && n.host && { host: String(n.host) }), ...(m === 'arch' && { tech: txt(n.tech, 80), portas: lerPortas(n.portas).filter(partesPorta).slice(0, 20).join(', '), hosts: Array.isArray(n.hosts) ? [...new Set(n.hosts.map(String))] : [], carga: sanearCarga(n.carga) }), icon: Object.hasOwn(ICONS, n.icon) ? n.icon : 'server', ...(n.targetArch && { targetArch: txt(n.targetArch, 60) }) };
     });
     // DNS e LAN sempre precisam do nó central (IP do servidor / gateway).
     if (!temCentro) {
@@ -746,6 +802,8 @@ function sanear(bruto) {
         return { id, from: String(l.from), to: String(l.to), label: txt(l.label, 40), color: /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '#38bdf8' };
       });
   }
+  // IP do DNS: a ligação com um host só vale enquanto o host existir.
+  for (const n of r.nodes.dns) if (n.host && !r.nodes.lan.some(x => x.id === n.host && x.layer === 'host')) delete n.host;
   // Serviço: só guarda hosts que existem.
   for (const n of r.nodes.arch) n.hosts = n.hosts.filter(id => r.nodes.lan.some(x => x.id === id));
   // Bancos: a demonstração só entra em projeto novo, nunca em um que já existia sem eles.
@@ -754,7 +812,7 @@ function sanear(bruto) {
   // Registro DNS: o tipo é do nó, e a ligação só o repete como rótulo.
   for (const n of r.nodes.dns) if (n.layer === 'orbit') {
     const l = r.links.dns.find(x => x.from === n.id), antigo = l?.label.trim().toUpperCase();
-    n.tipo ||= TIPOS[antigo] ? antigo : 'A';
+    n.tipo ||= Object.hasOwn(TIPOS, antigo) ? antigo : 'A';
     if (n.tipo === 'TXT') r.links.dns = r.links.dns.filter(x => x.from !== n.id);
     else if (l) l.label = n.tipo;
   }
@@ -777,10 +835,6 @@ function lerIndice() {
   return { atual: x?.atual, lista };
 }
 let projId, dados;
-function projetoInicial() {
-  const x = lerIndice(), abre = [x.lista.find(p => p.id === x.atual), ...x.lista].find(p => p && ler(KEYS.projeto + p.id)?.nodes);
-  return { id: abre?.id || novoId('p'), novo: !abre && !lerCru(KEYS.nodes) && !lerCru(KEYS.meta), dados: sanear(abre ? ler(KEYS.projeto + abre.id) : { meta: ler(KEYS.meta), nodes: ler(KEYS.nodes), links: ler(KEYS.links) }) };
-}
 const ui = Object.assign({
   tema: 'escuro', girar: !matchMedia('(prefers-reduced-motion:reduce)').matches,
   fundo: false, nucleo: true, codigo: true, fluxo: true, trava: '5', editando: true, manifesto: true
@@ -796,8 +850,15 @@ function salvar(mudou = true) {
 }
 
 const passado = [], futuro = [];
+/** No modo Visualização nada altera o projeto: avisa e devolve true. */
+function bloqueado() {
+  if (ui.editando) return false;
+  toast('Modo Visualização: ative a Edição (Ctrl+E) para alterar o projeto.');
+  return true;
+}
 /** Toda edição passa por aqui: guarda o estado anterior, salva e redesenha. */
 function editar(fn, msg, comDesfazer) {
+  if (bloqueado()) return pintarPainel();
   const antes = JSON.stringify(dados);
   fn();
   dados = sanear(dados);
@@ -808,9 +869,12 @@ function editar(fn, msg, comDesfazer) {
   if (msg) toast(msg, comDesfazer && ['Desfazer', desfazer]);
 }
 function trocarHistorico(de, para, msg) {
-  if (!de.length) return;
+  if (bloqueado() || !de.length) return;
   para.push(JSON.stringify(dados));
   dados = JSON.parse(de.pop());
+  // rascunho de um item que já existe ficou velho: sem isto, Salvar traria de volta o que foi desfeito
+  if (est.rd?.id && est.painel === 'rede') est.painel = 'lan';
+  for (const k of ['host', 'rd', 'reg']) if (est[k]?.id) est[k] = null;
   if (['banco', 'tab', 'col', 'rel', 'sql'].includes(est.painel)) { est.fm = null; est.painel = no(est.sel, 'bd') ? 'no' : 'bd'; }
   aposMudar(); toast(msg);
 }
@@ -830,12 +894,29 @@ function aposMudar() {
   salvar(); construirTudo(); pintarTudo();
 }
 
-/** Abre um conjunto de dados como o projeto da tela. */
-function mostrarProjeto(id, d, msg) {
+/** Põe um conjunto de dados na tela, sem salvar. */
+function desenhar(id, d) {
   projId = id; dados = d; passado.length = futuro.length = 0;
-  Object.assign(est, { sel: null, quedas: [], via: null, painel: null, reg: null, host: null, rd: null, apagar: null, fm: null, banco: '', volta: null });
-  salvar(false); construirTudo(); irModo('arch');
+  Object.assign(est, { sel: null, quedas: [], via: null, painel: null, reg: null, host: null, rd: null, apagar: null, fm: null, banco: '', foco: '', volta: null });
+  construirTudo(); irModo('arch');
+}
+const NAO_ABRIU = 'Este projeto não pôde ser aberto. Os outros continuam em Projetos.';
+/** Abre um conjunto de dados como o projeto da tela. Só salva e torna atual o que foi desenhado; devolve false se não deu. */
+function mostrarProjeto(id, d, msg) {
+  const antes = { id: projId, d: dados };
+  try { desenhar(id, d); } catch (e) { console.error(e); desenhar(antes.id, antes.d); toast(NAO_ABRIU); return false; }
+  salvar(false);
   if (msg) toast(msg);
+  return true;
+}
+/** Abre o projeto atual. Se ele não abrir, passa para os outros; o que falhou continua guardado. */
+function abrirInicial() {
+  const x = lerIndice(), guardados = new Set([x.lista.find(p => p.id === x.atual), ...x.lista].filter(p => p && ler(KEYS.projeto + p.id)?.nodes));
+  for (const p of guardados) try { desenhar(p.id, sanear(ler(KEYS.projeto + p.id))); return false; } catch (e) { console.error(e); }
+  const antigo = !guardados.size && (lerCru(KEYS.nodes) || lerCru(KEYS.meta));
+  if (!guardados.size) try { desenhar(novoId('p'), sanear({ meta: ler(KEYS.meta), nodes: ler(KEYS.nodes), links: ler(KEYS.links) })); return !antigo; } catch (e) { console.error(e); }
+  desenhar(novoId('p'), vazio()); toast(NAO_ABRIU);
+  return false;
 }
 /** Projeto de demonstração: o do primeiro uso ou qualquer um ainda igual ao original. */
 const assinatura = (d, bd = d.nodes.bd?.length || d.bancos?.length) => JSON.stringify([d.nodes.arch, d.nodes.dns, d.nodes.lan, d.links.arch, d.links.dns, d.links.lan, d.redes, d.capacidade, d.custos, ...(bd ? [d.nodes.bd, d.links.bd, d.bancos] : [])]);
@@ -867,6 +948,7 @@ function propagar(origens) {
     for (const x of dados.nodes.arch) if (x.hosts.length && x.hosts.every(id => f.lan.has(id))) cai('arch', x.id);
     for (const b of dados.bancos) { const [m, id] = b.onde.split('|'); if (b.onde && f[m].has(id)) for (const t of tabelasDe(b.id)) cai('bd', t.id); }
     for (const d of registros()) if (d.targetArch && f.arch.has(d.targetArch)) cai('dns', d.id);
+    for (const i of dados.nodes.dns) if (i.host && f.lan.has(i.host)) cai('dns', i.id);      // o IP cai com o host ligado a ele
     for (const [m, id] of novos) if (!f[m].has(id)) { f[m].add(id); etapa.set(`${m}|${id}`, passo); mudou = true; }
   }
   return f;
@@ -875,9 +957,10 @@ function propagar(origens) {
 function afetados(id, m = est.modo) { const f = propagar([`${m}|${id}`]); f[m].delete(id); return f; }
 const QTD = { arch: ['serviço', 'serviços'], dns: ['DNS', 'DNS'], lan: ['host', 'hosts'], bd: ['banco', 'bancos'] };
 /** Itens fora do ar para mostrar. As tabelas contam pelo banco delas. */
-const itensDe = (f, m) => m === 'bd' ? dados.bancos.filter(b => tabelasDe(b.id).some(t => f.bd.has(t.id))).map(b => ({ id: tabelasDe(b.id)[0].id, label: b.nome, icon: 'db' })) : [...f[m]].map(i => no(i, m));
+const bancoFora = (b, f) => tabelasDe(b.id).some(t => f.bd.has(t.id)) || (!!b.onde && f[b.onde.split('|')[0]].has(b.onde.split('|')[1]));     // sem tabelas, cai com o lugar onde está
+const itensDe = (f, m) => m === 'bd' ? dados.bancos.filter(b => bancoFora(b, f)).map(b => ({ id: tabelasDe(b.id)[0]?.id || idBanco(b.id), label: b.nome, icon: 'db' })) : [...f[m]].map(i => no(i, m));
 const totalDe = f => MODOS.reduce((t, m) => t + itensDe(f, m).length, 0);
-const textoAfetados = (f, max = 6) => MODOS.filter(m => f[m].size).map(m => { const l = itensDe(f, m).map(n => n.label); return `${l.length} ${QTD[m][l.length > 1 ? 1 : 0]} (${l.slice(0, max).join(', ')}${l.length > max ? ` e mais ${l.length - max}` : ''})`; }).join('; ');
+const textoAfetados = (f, max = 6) => MODOS.filter(m => itensDe(f, m).length).map(m => { const l = itensDe(f, m).map(n => n.label); return `${l.length} ${QTD[m][l.length > 1 ? 1 : 0]} (${l.slice(0, max).join(', ')}${l.length > max ? ` e mais ${l.length - max}` : ''})`; }).join('; ');
 /** Consumo de um serviço, ou null quando não foi informado. */
 function consumoServ(n) {
   const c = n.carga;
@@ -906,6 +989,21 @@ const nomeHost = n => n.layer === 'center' ? `Gateway (${n.label})` : n.nome && 
 const ips = () => [centro('dns'), ...dados.nodes.dns.filter(n => n.layer === 'ip')];
 const registros = () => dados.nodes.dns.filter(n => !ehIp(n));
 const ligDns = id => dados.links.dns.find(l => l.from === id);
+const pareceIp = v => /^\d+(\.\d+){3}$/.test(v);
+/** Nome para onde um CNAME aponta: o do registro ligado ou o texto de um nome externo. */
+const alvoDe = n => { const d = no(ligDns(n.id)?.to, 'dns'); return d && !ehIp(d) ? d.label : n.valor; };
+/** Seguindo os CNAME a partir de `alvo`, volta para `nome`? `fora` é o registro em edição. */
+function lacoCname(nome, alvo, fora) {
+  const vistos = new Set(), fila = [alvo];
+  while (fila.length) {
+    const a = String(fila.pop() || '').toLowerCase();
+    if (a === nome.toLowerCase()) return true;
+    if (!a || vistos.has(a)) continue;
+    vistos.add(a);
+    for (const n of registros()) if (n.tipo === 'CNAME' && n.id !== fora && n.label.toLowerCase() === a) fila.push(alvoDe(n));
+  }
+  return false;
+}
 /** Segue as ligações do registro (CNAME, MX) até chegar a um IP. */
 function ipDe(id) {
   for (let n = no(id, 'dns'), i = 0; n && i < 20; i++) { if (ehIp(n)) return n; n = no(ligDns(n.id)?.to, 'dns'); }
@@ -942,20 +1040,31 @@ function ipLivre(rede, fora) {
   return '';
 }
 const resumo = n => n.tipo + (n.porta ? ` · porta ${n.porta}` : '');
-const cloudflare = p => p && ((p[0] === 172 && p[1] >= 64 && p[1] <= 71) || (p[0] === 104 && p[1] >= 16 && p[1] <= 27));
+/* Faixas publicadas em cloudflare.com/ips (conferidas em 30/12/2026). Ficam no app: nada é consultado fora. */
+const CF_V4 = ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22'];
+const CF_V6 = ['2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32'];
+/** IPv6 como número de 128 bits. */
+const numIp6 = s => { const [a, b] = s.split('::'), h = a ? a.split(':') : [], f = b ? b.split(':') : []; return [...h, ...Array(8 - h.length - f.length).fill('0'), ...f].reduce((t, x) => (t << 16n) + BigInt('0x' + x), 0n); };
+function cloudflare(ip) {
+  const v4 = ipv4(ip), v6 = !v4 && ipv6(ip);
+  if (!v4 && !v6) return false;
+  const n = v4 ? BigInt(ipNum(v4.join('.'))) : numIp6(v6), total = v4 ? 32 : 128;
+  return (v4 ? CF_V4 : CF_V6).some(c => { const [base, bits] = c.split('/'), k = BigInt(total - bits); return n >> k === (v4 ? BigInt(ipNum(base)) : numIp6(base)) >> k; });
+}
 
 function diagnostico() {
-  const r = [], add = (tipo, modo, id, texto) => r.push({ tipo, modo, id, texto });
+  const r = [], add = (tipo, modo, id, texto, acao) => r.push({ tipo, modo, id, texto, acao });
   diagnosticoBd(add);
   for (const m of ['arch', 'dns', 'lan']) {
-    const rot = {}, pares = new Set();
+    const rot = Object.create(null), pares = new Set();      // um nó pode se chamar "constructor"
     for (const n of dados.nodes[m]) {
       const reg = m === 'dns' && !ehIp(n), k = n.label.trim().toLowerCase() + (reg ? `|${n.tipo}|${n.valor}|${ligDns(n.id)?.to}` : '');   // um nome pode ter vários tipos de registro
       if (rot[k] && !(m === 'lan' && n.layer === 'host' && !n.nome)) add('aviso', m, n.id, `"${n.label}" está repetido em ${CFG[m].nome}`);
       rot[k] = 1;
       if (reg && n.tipo !== 'TXT' && !n.valor && !ligDns(n.id)) add('aviso', m, n.id, `${n.label} (${n.tipo}) ainda não aponta para nada`);
       if (reg && n.tipo === 'CNAME' && registros().some(x => x !== n && mesmo(x.label, n.label))) add('aviso', m, n.id, `${n.label}: um nome com CNAME não pode ter outros registros`);
-      if (!reg && n.layer !== 'center' && !dados.links[m].some(l => l.from === n.id || l.to === n.id)) add('aviso', m, n.id, `"${n.label}" não tem nenhuma ligação`);
+      const naNet = m === 'lan' && n.layer === 'host' && redeDe(n).tipo === 'wan';     // VPS sem ligação é o normal
+      if (!reg && !naNet && n.layer !== 'center' && !dados.links[m].some(l => l.from === n.id || l.to === n.id)) add('aviso', m, n.id, `"${n.label}" não tem nenhuma ligação`);
     }
     for (const l of dados.links[m]) {
       const k = l.from + '|' + l.to + '|' + l.label;
@@ -965,47 +1074,61 @@ function diagnostico() {
   }
   for (const n of ips()) {
     if (!ipValido(n.label)) add('aviso', 'dns', n.id, `O IP "${n.label}" não é válido`);
-    if (cloudflare(ipv4(n.label))) add('info', 'dns', n.id, `${n.label} é da Cloudflare: é o endereço do proxy, não o do seu servidor`);
+    if (cloudflare(n.label)) add('info', 'dns', n.id, `${n.label} é da Cloudflare: é o endereço do proxy, não o do seu servidor`);
   }
   for (const l of dados.links.dns) {
     const t = l.label.trim().toUpperCase();
     if ((t === 'A' || t === 'AAAA') && !ehIp(no(l.to, 'dns'))) add('aviso', 'dns', l.from, `${no(l.from, 'dns').label}: ${t} deve apontar para um IP, não para um nome`);
     if ((t === 'CNAME' || t === 'MX') && ehIp(no(l.to, 'dns'))) add('aviso', 'dns', l.from, `${no(l.from, 'dns').label}: ${t} deve apontar para um nome, não para um IP`);
   }
+  for (const i of dados.nodes.dns) {
+    const h = i.host && no(i.host, 'lan');
+    if (h?.ip && h.ip !== i.label) add('aviso', 'dns', i.id, `${i.label} está ligado ao host ${h.label}, que agora tem o IP ${h.ip}`);
+  }
   for (const n of registros()) {
+    if (n.tipo === 'CNAME' && lacoCname(n.label, alvoDe(n))) add('aviso', 'dns', n.id, `${n.label}: os CNAME formam um laço e nunca chegam a um IP`);
+    const fim = (n.tipo === 'A' || n.tipo === 'AAAA') && ipDe(n.id)?.label;
+    if (fim && ipValido(fim) && !(n.tipo === 'A' ? ipv4(fim) : ipv6(fim))) add('aviso', 'dns', n.id, `${n.label}: um registro ${n.tipo} só aceita ${n.tipo === 'A' ? 'IPv4' : 'IPv6'}, mas aponta para ${fim}`);
+    if (n.label.split('.').some(p => p.length > 63) || pareceIp(n.label)) add('aviso', 'dns', n.id, `${n.label} não é um nome DNS válido`);
     if (!n.targetArch) { if (!['TXT', 'MX'].includes(n.tipo)) add('info', 'dns', n.id, `${n.label} ainda não está ligado a nenhum serviço`); }
     else if (!no(n.targetArch, 'arch')) add('aviso', 'dns', n.id, `${n.label} está ligado a um serviço que não existe mais`);
   }
-  const portasHost = {}, usaHosts = dados.nodes.arch.some(x => x.hosts.length);
+  const portasHost = [], usaHosts = dados.nodes.arch.some(x => x.hosts.length);
   for (const x of dados.nodes.arch) {
     for (const id of x.hosts) for (const p of lerPortas(x.portas)) {
-      const k = id + ':' + p;
-      if (portasHost[k]) add('aviso', 'arch', x.id, `${x.label} e ${portasHost[k]} usam a porta ${p} em ${no(id, 'lan').label}`);
-      portasHost[k] ||= x.label;
+      const a = partesPorta(p), o = portasHost.find(q => q.id === id && a.ini <= q.fim && q.ini <= a.fim && (!a.proto || !q.proto || a.proto === q.proto));     // sem protocolo, vale para os dois
+      if (o) add('aviso', 'arch', x.id, `${x.label} e ${o.label} usam a porta ${Math.max(a.ini, o.ini)} em ${no(id, 'lan').label}`);
+      portasHost.push({ id, label: x.label, ...a });
     }
     if (usaHosts && x.layer !== 'top' && !x.hosts.length) add('info', 'arch', x.id, `${x.label} ainda não informa em qual host roda`);
   }
   const porIp = {};
   dados.redes.forEach((d, i) => {
     const f = faixa(d.cidr), onde = hostsDe(d.id)[0]?.id || centro('lan').id, dn = (t, tx) => add(t, 'lan', i ? onde : centro('lan').id, `${d.nome}: ${tx}`);
-    if (!f) return dn('aviso', 'falta a faixa de IPs, como 192.168.0.0/24');
-    if (!d.gateway) dn('info', 'não tem gateway, então fica sem saída para outras redes');
-    else if (!naFaixa(d.gateway, f)) dn('aviso', `o gateway ${d.gateway} está fora de ${f.texto}`);
-    if (!d.dns1) dn('info', 'não tem servidor DNS informado');
-    const o = dados.redes.slice(0, i).find(x => { const g = faixa(x.cidr); return g && g.ini <= f.fim && f.ini <= g.fim; });
-    if (o) dn('aviso', `a faixa ${f.texto} se sobrepõe à de ${o.nome}`);
+    const wan = d.tipo === 'wan';               // a Internet (0.0.0.0/0) não tem faixa local, gateway nem DNS próprios
+    if (!f && !wan) return dn('aviso', 'falta a faixa de IPs, como 192.168.0.0/24');
+    if (f) {
+      if (!d.gateway) dn('info', 'não tem gateway, então fica sem saída para outras redes');
+      else if (!naFaixa(d.gateway, f)) dn('aviso', `o gateway ${d.gateway} está fora de ${f.texto}`);
+      if (!d.dns1) dn('info', 'não tem servidor DNS informado');
+      const o = dados.redes.slice(0, i).find(x => { const g = faixa(x.cidr); return g && g.ini <= f.fim && f.ini <= g.fim; });
+      if (o) dn('aviso', `a faixa ${f.texto} se sobrepõe à de ${o.nome}`);
+    }
+    if (wan && !i) dn('aviso', 'a Internet está como rede principal. Crie uma rede local: ela passa a ser a principal');
     if (d.vlan && dados.redes.slice(0, i).some(x => x.vlan === d.vlan)) dn('aviso', `a VLAN ${d.vlan} já é usada por outra rede`);
     for (const n of hostsDe(d.id)) {
       const x = ipNum(n.ip), ini = ipNum(d.dhcpIni), fim = ipNum(d.dhcpFim);
+      if (wan && ligLan(n.id)?.to === centro('lan').id) add('aviso', 'lan', n.id, `${n.label} está na Internet, mas ligado ao roteador da rede local: na simulação, ele cai junto`, 'desligarRoteador');
+      if (wan && n.ip && !ipPublico(n.ip)) add('aviso', 'lan', n.id, `${n.label}: o IP ${n.ip} não é público`);
       const cg = cargaHost(n);
       if (cg && cg.max > CAP_FOLGA) add(cg.max > CAP_CRITICO ? 'aviso' : 'info', 'lan', n.id, `${n.label}: ${CAP_REC[cg.pior][0].toLowerCase()} em ${num(cg.max)}% da capacidade`);
       if (!n.ip) { if (n.atrib !== 'dhcp') add('aviso', 'lan', n.id, `${n.label} não tem IP`); continue; }
-      if (!naFaixa(n.ip, f)) add('aviso', 'lan', n.id, `${n.label}: o IP ${n.ip} está fora de ${f.texto}`);
+      if (f && !naFaixa(n.ip, f)) add('aviso', 'lan', n.id, `${n.label}: o IP ${n.ip} está fora de ${f.texto}`);
       if (n.ip === d.gateway) add('aviso', 'lan', n.id, `${n.label} usa o mesmo IP do gateway`);
       if (porIp[n.ip]) add('aviso', 'lan', n.id, `O IP ${n.ip} está em ${porIp[n.ip]} e em ${n.label}`);
       porIp[n.ip] ||= n.label;
       if (n.atrib === 'fixo' && ini && fim && x >= ini && x <= fim) add('aviso', 'lan', n.id, `${n.label}: IP fixo dentro da faixa do DHCP pode dar conflito`);
-      if (n.gateway && !naFaixa(n.gateway, f)) add('aviso', 'lan', n.id, `${n.label}: o gateway ${n.gateway} está fora de ${f.texto}`);
+      if (f && n.gateway && !naFaixa(n.gateway, f)) add('aviso', 'lan', n.id, `${n.label}: o gateway ${n.gateway} está fora de ${f.texto}`);
     }
   });
   return r;
@@ -1527,7 +1650,7 @@ function trafego(m, f) {
   for (const x of dados.nodes.arch) {
     const u = x.carga.tipo === 'usuarios' ? x.carga.usuarios : 0; if (!u || f.arch.has(x.id)) continue;
     if (m === 'arch') { desce(x.id, u); sobe(x.id, u); }
-    else if (m === 'dns') { const ds = dnsDoServico(x.id).filter(d => d.tipo !== 'TXT' && !f.dns.has(d.id)); for (const d of ds) desce(d.id, u / ds.length); }
+    else if (m === 'dns') { const ds = dnsDoServico(x.id).filter(d => !['TXT', 'MX'].includes(d.tipo) && !f.dns.has(d.id)); for (const d of ds) desce(d.id, u / ds.length); }
     else { const hs = x.hosts.filter(id => !f.lan.has(id)); for (const id of hs) desce(id, u / hs.length); }
   }
   return t;
@@ -1543,7 +1666,7 @@ const bolinhas = u => Math.max(2, Math.min(PACOTES, Math.round(2 + 2.6 * Math.lo
 /** Atualiza destaque de seleção, simulação de queda e protocolos. */
 function marcar() {
   const w = mundo[est.modo], s = marcado(), q = est.quedas.length > 0, total = propagar(est.quedas), f = (agendarOnda(total), atingidos(total)), af = f[est.modo], origem = id => est.quedas.includes(chaveDe(id));
-  if (est.modo === 'bd') for (const id of [...af]) af.add(idBanco(no(id).banco));      // o banco acompanha as tabelas dele
+  if (est.modo === 'bd') { for (const id of [...af]) af.add(idBanco(no(id).banco)); for (const b of dados.bancos) if (bancoFora(b, f)) af.add(idBanco(b.id)); }      // o banco acompanha as tabelas dele
   const viz = new Set([s]), longe = new Set(), ligs = ligCena(est.modo);
   if (s) for (const l of ligs) {
     if (l.from === s) viz.add(l.to); if (l.to === s) viz.add(l.from);
@@ -1899,6 +2022,8 @@ $('b-novo').innerHTML = svg('novo') + '<span>Novo nó</span>';
 $('b-novo').onclick = () => ACOES.novo();
 $('q-ver').onclick = () => abrirPainel('quedas');
 $('q-fim').onclick = () => { est.quedas = []; marcar(); pintarTudo(); toast('Simulação encerrada'); };
+$('f-modo').onclick = () => ACOES.alternarEdicao();
+const rotuloModo = () => ui.editando ? 'Modo Edição. Trocar para Visualização' : 'Modo Visualização. Trocar para Edição';
 $('f-exibir').innerHTML = svg('exibir'); $('f-exibir').onclick = () => alternar('exibir');
 $('l-diag').onclick = () => { abrirPainel('projeto'); $('s-diag')?.scrollIntoView(); };
 $('via').onclick = () => { if (est.modo === 'bd') { const v = est.volta; verTodos(); if (v) { est.painel = null; irModo(v.modo, v.id); } else { montarRotulos(); pintarTudo(); } return; } const v = est.via; est.painel = null; est.via = null; construir('arch'); irModo('dns'); selecionar(v); };
@@ -1921,7 +2046,12 @@ function pintarTudo() {
   for (const [id, p] of [['busca', 'busca'], ['editar', 'no'], ['exibir', 'exibir'], ['projeto', 'projeto'], ['projetos', 'projetos'], ['capacidade', 'capacidade']]) $('f-' + id).setAttribute('aria-pressed', est.painel === p || (p === 'no' && SUBPAINEIS.includes(est.painel)) || (p === 'projetos' && est.painel === 'zerar') || (p === 'exibir' && est.painel === 'pin'));
   const nv = { arch: 'Novo nó', dns: 'Novo DNS', lan: 'Novo host', bd: dados.bancos.length ? 'Novo nó' : 'Novo banco' }[est.modo];
   $('b-novo').lastChild.textContent = nv; $('vazio').lastElementChild.textContent = nv;
-  $('f-editar').setAttribute('aria-label', { arch: 'Editar nós', dns: 'Configurar DNS', lan: 'Configurar rede', bd: 'Configurar bancos' }[est.modo]);
+  const ed = ui.editando;
+  document.body.classList.toggle('so-leitura', !ed);
+  $('f-editar').setAttribute('aria-label', (ed ? { arch: 'Editar nós', dns: 'Configurar DNS', lan: 'Configurar rede', bd: 'Configurar bancos' } : { arch: 'Ver nó', dns: 'Ver DNS', lan: 'Ver rede', bd: 'Ver bancos' })[est.modo]);
+  $('f-editar').innerHTML = svg(ed ? 'editar' : 'info');
+  $('f-modo').innerHTML = `${svg(ed ? 'editar' : 'olho')}<span>${ed ? 'Edição' : 'Visualização'}</span>`;
+  $('f-modo').setAttribute('aria-label', rotuloModo()); $('f-modo').title = rotuloModo();
   const f = propagar(est.quedas), nq = est.quedas.length, na = totalDe(f) - nq;
   document.querySelectorAll('#abas button').forEach(b => { const n = itensDe(f, b.dataset.modo).length; b.querySelector('.qt')?.remove(); if (n) b.insertAdjacentHTML('beforeend', `<i class="qt" aria-label="${n} fora do ar">${n}</i>`); });
   $('quedas').hidden = !nq || est.limpo || (movel() && !!est.painel);
@@ -1931,7 +2061,8 @@ function pintarTudo() {
   $('via').hidden = !(v || vb) || (movel() && !!est.painel); if (v || vb) { $('via').innerHTML = svg('volta') + esc(vb || v.label) + (vb ? `<b>${esc(bancoDe(est.banco).nome)}</b>` : ''); $('via').setAttribute('aria-label', `Voltar para ${vb || v.label}`); }
   document.body.classList.toggle('limpo', est.limpo); $('sai').hidden = !est.limpo;
   $('vazio').hidden = est.limpo || !!est.painel || (est.modo === 'bd' && formaBd() === 'geral') || (est.modo === 'bd' ? tabelasNaCena() : dados.nodes[est.modo]).some(n => n.layer !== 'center');
-  $('vazio').firstChild.textContent = { arch: 'Nenhum nó', dns: 'Nenhum DNS', lan: 'Nenhum host', bd: dados.bancos.length ? 'Nenhuma tabela' : 'Nenhum banco' }[est.modo] + ' aqui ainda. Toque em ';
+  $('vazio').firstChild.textContent = { arch: 'Nenhum nó', dns: 'Nenhum DNS', lan: 'Nenhum host', bd: dados.bancos.length ? 'Nenhuma tabela' : 'Nenhum banco' }[est.modo] + (ed ? ' aqui ainda. Toque em ' : ' aqui ainda.');
+  $('vazio').lastElementChild.hidden = !ed;
   $('painel').classList.toggle('aberto', !!est.painel);
   $('painel').classList.toggle('tela', ['exibir', 'pin', 'inicio'].includes(est.painel));
   medir(); marcar(); pintarPainel();
@@ -1973,9 +2104,11 @@ function formDns() {
 const campoDe = (at, r) => (k, rot, ex, extra = '') => `<label class="campo">${rot}<input id="${at}-${k}" data-${at}="${k}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(ex)}" value="${esc(r[k])}" ${extra}></label>`;
 const DEC = 'inputmode="decimal" maxlength="14"';
 const NUM = 'data-ip="1" inputmode="decimal" maxlength="40"';     // teclado numérico; a máscara tem campo próprio
+/** Host novo na Internet (VPS) não passa pelo roteador de casa. */
+const ligadoPadrao = rede => rede.tipo === 'wan' ? '' : centro('lan').id;
 function rascunhoHost(n, rede = dados.redes[0]) {
   if (n) return { ...n, ...Object.fromEntries(['vcpu', 'ram', 'disco', 'custo'].map(k => [k, numCampo(n[k])])), ligado: ligLan(n.id)?.to || '', conexao: ligLan(n.id)?.label || 'LAN', atrib: n.atrib || 'fixo' };
-  return { id: null, nome: '', disp: 'pc', rede: rede.id, ip: ipLivre(rede), atrib: 'fixo', gateway: '', dns1: '', dns2: '', mac: '', sub: '', vcpu: '', ram: '', disco: '', custo: '', moeda: 'BRL', ligado: centro('lan').id, conexao: 'Cabo' };
+  return { id: null, nome: '', disp: 'pc', rede: rede.id, ip: ipLivre(rede), atrib: 'fixo', gateway: '', dns1: '', dns2: '', mac: '', sub: '', vcpu: '', ram: '', disco: '', custo: '', moeda: 'BRL', ligado: ligadoPadrao(rede), conexao: 'Cabo' };
 }
 function formHost() {
   const r = est.host, d = redeDe(r), f = faixa(d.cidr), c = campoDe('h', r), da = v => v ? `Da rede: ${v}` : 'Não informado na rede';
@@ -1986,7 +2119,7 @@ function formHost() {
       ${c('ip', r.atrib === 'dhcp' ? 'IP do host (opcional no DHCP)' : 'IP do host', f ? `Ex.: ${numIp(f.ini + 10)}` : 'Ex.: 192.168.0.10', NUM)}${f ? `<p class="nota">Máscara ${f.mascara}</p>` : ''}</section>
     <section><h3>Saída da rede</h3><p class="nota">Deixe em branco para usar o que está na rede.</p>
       ${c('gateway', 'IP do gateway', da(d.gateway), NUM)}${c('dns1', 'DNS primário', da(d.dns1), NUM)}${c('dns2', 'DNS secundário', da(d.dns2), NUM)}</section>
-    <section><h3>Ligação</h3>${sel('ligado', 'Ligado a', [[centro('lan').id, `Gateway (${dados.meta.lanGateway})`], ...dados.nodes.lan.filter(n => n.layer === 'host' && n.id !== r.id).map(n => [n.id, n.nome && n.ip ? `${n.nome} (${n.ip})` : n.label])])}
+    <section><h3>Ligação</h3>${sel('ligado', 'Ligado a', [['', 'Sem ligação'], [centro('lan').id, `Gateway (${dados.meta.lanGateway})`], ...dados.nodes.lan.filter(n => n.layer === 'host' && n.id !== r.id).map(n => [n.id, n.nome && n.ip ? `${n.nome} (${n.ip})` : n.label])])}
       ${sel('conexao', 'Conexão', CONEXOES)}${c('mac', 'Endereço MAC (opcional)', 'Ex.: 3C:52:82:1A:0B:7F', 'maxlength="17"')}${c('sub', 'Observação (opcional)', 'Ex.: sala 2, porta 14 do switch', 'maxlength="120"')}</section>
     <section><h3>Capacidade e custo (opcional)</h3><div class="par">${c('vcpu', 'vCPU', 'Ex.: 4', DEC)}${c('ram', 'Memória em GB', 'Ex.: 8', DEC)}${c('disco', 'Disco em GB', 'Ex.: 80', DEC)}</div>
       <div class="par">${c('custo', 'Custo por mês', 'Ex.: 59,90', DEC)}${sel('moeda', 'Moeda', MOEDAS)}</div></section>
@@ -1997,7 +2130,7 @@ const partes = c => { const f = faixa(c); return { base: f ? numIp(f.ini) : '', 
 /** Faixa do formulário. A máscara pode ser 255.255.255.0, 24 ou /24. */
 const faixaForm = r => faixa(`${soIp(r.base)}/${(r.base.split('/')[1] || r.masc).replace('/', '').trim()}`);
 const notaFaixa = r => { const f = faixaForm(r); return f ? `Rede ${f.texto}. Hosts de ${numIp(f.ini + 1)} a ${numIp(f.fim - 1)}.` : ''; };
-const rascunhoRede = d => d ? { ...d, ...partes(d.cidr), tipo: d.tipo === 'wan' || d.cidr === '0.0.0.0/0' ? 'wan' : 'lan' } : { ...partes(''), id: null, nome: '', cidr: '', gateway: '', dns1: dados.redes[0].dns1, dns2: dados.redes[0].dns2, dhcpIni: '', dhcpFim: '', vlan: '', tipo: 'lan' };
+const rascunhoRede = d => d ? { ...d, ...(d.cidr === '0.0.0.0/0' ? { base: '0.0.0.0', masc: '0' } : partes(d.cidr)), tipo: d.tipo === 'wan' || d.cidr === '0.0.0.0/0' ? 'wan' : 'lan' } : { ...partes(''), id: null, nome: '', cidr: '', gateway: '', dns1: dados.redes[0].dns1, dns2: dados.redes[0].dns2, dhcpIni: '', dhcpFim: '', vlan: '', tipo: 'lan' };
 function formRede() {
   const r = est.rd, c = campoDe('g', r), princ = r.id === dados.redes[0].id, usada = r.id && hostsDe(r.id).length;
   return `<section>${!princ ? `<div class="par" style="margin-bottom:8px;"><button type="button" class="bt" data-a="usarPresetWan">Inserir anel de Internet (WAN 0.0.0.0/0)</button></div>` : ''}${c('nome', 'Nome da rede', 'Ex.: Escritório', 'maxlength="40"')}${c('base', 'IP da rede', 'Ex.: 192.168.10.0 ou 0.0.0.0 (WAN)', NUM)}${c('masc', 'Máscara', 'Ex.: 255.255.255.0 ou 24 (0 para WAN)', NUM + ' list="dl-masc"')}<datalist id="dl-masc">${[0, 24, 25, 26, 27, 28, 23, 22, 16, 8].map(b => { const f = b === 0 ? { mascara: '0.0.0.0', hosts: 'global' } : faixa(`10.0.0.0/${b}`); return `<option value="${f.mascara}">/${b}, ${b === 0 ? 'Internet pública (WAN)' : f.hosts.toLocaleString('pt-BR') + ' hosts'}</option>`; }).join('')}</datalist><p class="nota" id="g-nota">${esc(r.tipo === 'wan' || r.cidr === '0.0.0.0/0' ? 'Anel de Internet pública (0.0.0.0/0): adicione suas VPS/servidores públicos como hosts neste anel.' : notaFaixa(r))}</p>${c('gateway', 'IP do gateway', 'Ex.: 192.168.10.1', NUM)}</section>
@@ -2006,7 +2139,7 @@ function formRede() {
     <p class="erro" id="g-erro" role="alert"></p>
     <div class="par"><button class="bt" data-a="listaLan">Cancelar</button><button class="bt p" data-a="salvarRede">${r.id ? 'Salvar' : 'Criar rede'}</button></div>
     ${r.id && !princ ? `<button class="bt r" data-a="excluirRede"${usada ? ' disabled' : ''}>Excluir rede</button>${usada ? '<p class="nota">Para excluir, mova ou exclua antes os hosts dela.</p>' : ''}` : ''}
-    ${princ ? '<p class="nota">Esta é a rede principal: o gateway dela é o núcleo do cilindro.</p>' : ''}`;
+    ${princ ? '<p class="nota">Esta é a rede principal: o gateway dela é o núcleo do cilindro. A Internet (0.0.0.0/0) não pode ser a principal.</p>' : ''}`;
 }
 const infoRede = d => [d.gateway && `Gateway ${d.gateway}`, d.dns1 && `DNS ${[d.dns1, d.dns2].filter(Boolean).join(' e ')}`, d.dhcpIni && d.dhcpFim && `DHCP ${d.dhcpIni} a ${d.dhcpFim}`, d.vlan && `VLAN ${d.vlan}`].filter(Boolean);
 
@@ -2028,8 +2161,8 @@ const VISTAS = {
       ${o.length ? '<button class="bt r" data-a="fimQuedas">Encerrar simulação</button>' : ''}`];
   },
   pin() {
-    const c = (k, n) => `<label class="campo">${n}<input id="pin-${k}" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></label>`, t = est.pin;
-    return [{ criar: 'Criar PIN', trocar: 'Trocar PIN', remover: 'Remover PIN', bio: 'Ligar biometria' }[t], 'Proteção dos projetos', `<section>${t !== 'criar' ? c('atual', 'PIN atual') : ''}${['criar', 'trocar'].includes(t) ? c('novo', 'PIN novo, de 6 a 12 números') + c('conf', 'Repita o PIN novo') : ''}</section>
+    const c = (k, n) => campoSenha(`pin-${k}`, n, k === 'atual' && soNumeros()), t = est.pin;
+    return [{ criar: 'Criar PIN', trocar: 'Trocar PIN', remover: 'Remover PIN', bio: 'Ligar biometria' }[t], 'Proteção dos projetos', `<section>${t !== 'criar' ? c('atual', 'PIN ou frase atual') : ''}${['criar', 'trocar'].includes(t) ? c('novo', 'PIN ou frase nova') + c('conf', 'Repita') + `<p class="nota">Recomendado: uma frase com palavras, números e símbolos. Mínimo de ${PIN_MIN} caracteres, ou ${PIN_MIN_NUMEROS} se forem só números. ${AVISO_ESPERA}</p>` : ''}</section>
       ${t === 'criar' ? '<div class="impacto on"><p><b>Guarde bem este PIN.</b></p><p class="nota">Sem ele não há como recuperar os projetos. Exporte um backup antes.</p></div><button class="bt" data-a="backup">Exportar todos os projetos</button>' : ''}
       ${t === 'remover' ? '<p class="nota">Os projetos voltam a ficar legíveis para quem abrir este navegador.</p>' : ''}
       ${t === 'bio' ? '<p class="nota">Digite o PIN e depois confirme com a digital ou o rosto quando o aparelho pedir.</p>' : ''}
@@ -2050,7 +2183,7 @@ const VISTAS = {
   host() { return ['Cadastrar host', 'IP, gateway, DNS e ligação', formHost()]; },
   rede() { return [est.rd.id ? 'Editar rede' : 'Nova rede', 'Faixa, gateway, DNS e DHCP', formRede()]; },
   dns() {
-    const grupo = (tit, sub, l, ip) => `<section><div class="gr"><h3>${esc(tit)}<small>${esc(sub)}</small></h3>${ip ? `<button class="bt" data-a="editarIp" data-v="${esc(ip.id)}">Editar IP</button>` : ''}</div>${l.length ? `<ul class="lista">${l.map(itemDns).join('')}</ul>` : '<p class="nota">Nenhum DNS neste IP.</p>'}</section>`;
+    const grupo = (tit, sub, l, ip) => `<section><div class="gr"><h3>${esc(tit)}<small>${esc(sub)}</small></h3>${ip ? `<button class="bt" data-a="editarIp" data-v="${esc(ip.id)}">${ui.editando ? 'Editar' : 'Ver'} IP</button>` : ''}</div>${l.length ? `<ul class="lista">${l.map(itemDns).join('')}</ul>` : '<p class="nota">Nenhum DNS neste IP.</p>'}</section>`;
     const sem = registros().filter(n => !ipDe(n.id));
     return ['Configuração DNS', `${registros().length} registros em ${ips().length} ${ips().length > 1 ? 'IPs' : 'IP'}`, `<button class="bt p" data-a="novo">Cadastrar DNS</button>
       ${ips().map(i => grupo(ipValido(i.label) ? i.label : 'IP não definido', i.sub || 'Servidor', dnsDoIp(i.id), i)).join('')}
@@ -2088,6 +2221,8 @@ const VISTAS = {
         h += `<dl>${li.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`;
       }
       if (host) h += blocoCarga(n);
+      if (host || (est.modo === 'dns' && !reg)) h += blocoIpHost(n);
+      if (reg) h += blocoBancoDns(no(n.targetArch, 'arch'));
       if (alvoN) h += `<button class="bt p" data-a="cilindro">Abrir ${esc(alvoN.label)} no cilindro</button>`;
       if (est.modo === 'arch' || host) h += blocoBancos(n, est.modo);
       const caiu = est.quedas.includes(chaveDe(n.id)), tot = totalDe(af);
@@ -2111,6 +2246,7 @@ const VISTAS = {
       }
       h += `<section><h3>Depende de</h3>${s.length ? `<ul class="lista">${s.map(l => item(no(l.to), l.label)).join('')}</ul>` : '<p class="nota">Nenhuma ligação de saída.</p>'}</section>`;
       h += `<section><h3>Usado por</h3>${en.length ? `<ul class="lista">${en.map(l => item(no(l.from), l.label)).join('')}</ul>` : '<p class="nota">Nenhuma ligação de entrada.</p>'}</section>`;
+      h += `<button class="bt" data-a="copiarLink" data-v="${est.modo}|${esc(n.id)}">Copiar link</button>`;
       if (est.modo === 'dns') h += '<button class="bt" data-a="listaDns">Ver todos os DNS</button>';
       if (est.modo === 'lan') h += '<button class="bt" data-a="listaLan">Ver toda a rede</button>';
     } else if (host) {
@@ -2132,7 +2268,7 @@ const VISTAS = {
       h += `<section><label class="campo">Rótulo<input id="n-label" data-n="label" maxlength="120" value="${esc(n.label)}"></label>
         <label class="campo">Informação<input id="n-sub" data-n="sub" maxlength="120" value="${esc(n.sub)}"></label>
         <label class="campo">Tipo de tecnologia (opcional)<input id="n-tech" data-n="tech" maxlength="80" autocomplete="off" placeholder="Ex.: Node.js, Spring Boot, Angular, PostgreSQL" value="${esc(n.tech || '')}"></label>
-        <label class="campo">Portas (opcional)<input id="n-portas" data-n="portas" inputmode="decimal" maxlength="120" autocomplete="off" placeholder="Ex.: 8081 ou 80, 443" value="${esc(n.portas)}"></label>
+        <label class="campo">Portas (opcional)<input id="n-portas" data-n="portas" maxlength="120" autocomplete="off" placeholder="Ex.: 8081 ou 80, 443" value="${esc(n.portas)}"></label>
         <label class="campo">Ícone<select id="n-icon" data-n="icon">${opcoes(Object.entries(NOMES_ICONE), n.icon)}</select></label>
         ${!nucleo && CFG[est.modo].camadas.length > 1 ? `<div class="campo">Camada${seg(CFG[est.modo].camadas, n.layer, 'camada')}</div>` : ''}</section>
         ${est.modo === 'arch' ? formCarga(n) : ''}
@@ -2164,7 +2300,7 @@ const VISTAS = {
         ${linha('dados', 'backup', 'Backup', 'Exportar e importar projetos')}
         ${linha('sobre', 'info', 'Sobre o app', `Versão ${APP.versao}`)}</ul>`],
       seg: () => ['PIN e biometria', prot, !CRIPTO ? nota('Disponível só por HTTPS, em localhost ou no app instalado.') : !mem ? `${nota('Pede um PIN para abrir o app e criptografa os projetos neste aparelho.')}<button class="bt p" data-a="irPin" data-v="criar">Criar PIN</button>${nota('A biometria pode ser ligada depois de criar o PIN.')}` : `
-        <section><h3>PIN</h3><div class="par"><button class="bt" data-a="irPin" data-v="trocar">Trocar PIN</button><button class="bt r" data-a="irPin" data-v="remover">Remover PIN</button></div></section>
+        <section><h3>PIN</h3>${soNumeros() ? nota('O seu PIN só tem números. Ele continua valendo, mas uma frase longa protege muito mais.') : ''}${nota(AVISO_ESPERA)}<div class="par"><button class="bt" data-a="irPin" data-v="trocar">Trocar PIN</button><button class="bt r" data-a="irPin" data-v="remover">Remover PIN</button></div></section>
         <section><h3>Biometria</h3>${temBio() ? `${nota('Ligada. Use a digital ou o rosto para abrir. O PIN continua valendo.')}<button class="bt r" data-a="tirarBio">Desligar biometria</button>`
           : BIO_OK && bioAparelho ? `${nota('Abra com a digital ou o rosto cadastrado neste aparelho.')}<button class="bt p" data-a="irPin" data-v="bio">Ligar biometria</button>` : nota('Este aparelho ou navegador não oferece biometria para o app.')}</section>
         <section><h3>Bloqueio</h3><label class="campo">Travar quando fora da tela<select id="u-trava" data-u="trava">${opcoes([['1', 'Depois de 1 minuto'], ['5', 'Depois de 5 minutos'], ['15', 'Depois de 15 minutos'], ['30', 'Depois de 30 minutos'], ['0', 'Só quando eu bloquear ou fechar']], ui.trava)}</select></label><button class="bt p" data-a="travar">Bloquear agora</button></section>
@@ -2201,7 +2337,7 @@ const VISTAS = {
   projeto() {
     const d = diagnostico(), c = (k, n) => `<label class="campo">${n}<input id="m-${k}" data-m="${k}" ${['ip', 'lanGateway'].includes(k) ? NUM : 'maxlength="120"'} value="${esc(dados.meta[k])}"></label>`;
     return ['Projeto', 'Dados e arquivos · versão ' + APP.versao, `<section>${c('brand', 'Marca')}${c('dns', 'DNS principal')}${c('ip', 'IP do servidor')}${c('lanGateway', 'Gateway LAN')}<button class="bt" data-a="listaDns">Configurar DNS</button><button class="bt" data-a="listaLan">Configurar rede</button><button class="bt" data-a="listaBd">Modelar bancos de dados</button><button class="bt" data-a="verQuedas">Simular quedas</button><button class="bt" data-a="verCapacidade">Calcular capacidade</button><button class="bt" data-a="verCustos">Custo mensal</button></section>
-      <section id="s-diag"><h3>Diagnóstico</h3>${d.length ? `<ul class="lista">${d.map(x => `<li class="${x.tipo}"><button data-a="ir" data-m="${x.modo}" data-v="${esc(x.id)}">${svg(x.tipo === 'aviso' ? 'alerta' : 'info')}<span>${esc(x.texto)}</span></button></li>`).join('')}</ul>` : '<p class="nota">Nenhum problema encontrado.</p>'}</section>
+      <section id="s-diag"><h3>Diagnóstico</h3>${d.length ? `<ul class="lista">${d.map(x => `<li class="${x.tipo}"><button data-a="ir" data-m="${x.modo}" data-v="${esc(x.id)}">${svg(x.tipo === 'aviso' ? 'alerta' : 'info')}<span>${esc(x.texto)}</span></button>${x.acao ? `<button class="bt" data-a="${x.acao}" data-v="${esc(x.id)}">Desligar do roteador</button>` : ''}</li>`).join('')}</ul>` : '<p class="nota">Nenhum problema encontrado.</p>'}</section>
       <section><h3>Relatórios em PDF</h3><button class="bt p" data-a="relatorio" data-v="arch">Arquitetura do sistema</button><button class="bt p" data-a="relatorio" data-v="dns">DNS</button><button class="bt p" data-a="relatorio" data-v="lan">Arquitetura de rede</button><button class="bt p" data-a="relatorio" data-v="bd">Bancos de dados</button><button class="bt p" data-a="relatorio" data-v="cap">Capacidade e custos</button><button class="bt" data-a="relatorio" data-v="tudo">Completo, com todos</button></section>
       <section><h3>Arquivos</h3><div class="par"><button class="bt" data-a="exportar">Exportar JSON</button><button class="bt" data-a="importar">Importar JSON</button><button class="bt" data-a="imagem">Salvar imagem</button><button class="bt" data-a="copiar">Copiar JSON</button></div><p class="erro" id="p-erro" role="alert"></p></section>
       <section><h3>Topologia original</h3>${est.confirma ? '<p class="nota">Isso troca os dados deste projeto pelos originais da Systekna.</p><div class="par"><button class="bt" data-a="nao">Cancelar</button><button class="bt r" data-a="restaurar">Restaurar</button></div>' : '<button class="bt r" data-a="pedir">Restaurar padrão</button>'}</section>`];
@@ -2219,13 +2355,49 @@ function resultados() {
 let adiar = false, apertado = false;
 addEventListener('pointerdown', () => { apertado = true; }, true);
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { apertado = false; }, true);
+/* Modo Visualização: telas de cadastro viram a lista correspondente, e o que altera o projeto sai do painel. */
+const CADASTRO = { host: 'lan', rede: 'lan', reg: 'dns', banco: 'bd', tab: 'bd', col: 'bd', rel: 'bd' };
+const ALTERAM = ['novo', 'novaRede', 'editarRede', 'duplicarRede', 'subirRede', 'descerRede', 'excluirRede', 'usarPresetWan', 'editarCarga', 'salvarRede', 'salvarHost', 'salvarDns', 'excluir', 'ligar', 'desligar', 'vincular', 'desvincular', 'desligarRoteador', 'camada', 'atrib', 'somarCusto', 'tirarCusto', 'buscarPtax', 'novoBanco', 'editarBanco', 'salvarBanco', 'excluirBanco', 'novaColuna', 'editarColuna', 'salvarColuna', 'moverColuna', 'excluirColuna', 'editarTabela', 'salvarTabela', 'novoRel', 'editarRel', 'salvarRel', 'cardRel', 'excluirRel', 'tipoNo', 'pedirLigarIp', 'ligarIp', 'desligarIp', 'pedir', 'restaurar', 'limparDemo', 'pedirApagar', 'apagarProjeto', 'desfazerAcao', 'refazerAcao'];
+/** Simular quedas usa os mesmos botões de vínculo, mas não muda o projeto. */
+const soQueda = (a, v) => (a === 'vincular' || a === 'desvincular') && String(v).startsWith('queda');
+function soLeitura(corpo) {
+  for (const e of corpo.querySelectorAll('[data-a]')) {
+    const { a, v } = e.dataset;
+    if (a === 'aba') e.closest('.seg')?.remove();
+    else if (a === 'cfg' && v === 'demo') e.closest('li').remove();
+    else if (!ALTERAM.includes(a) || soQueda(a, v)) continue;
+    else if (a === 'editarColuna') { e.removeAttribute('data-a'); e.tabIndex = -1; e.style.cursor = 'default'; }     // a linha da coluna continua à vista
+    else if (a === 'pedir' || a === 'somarCusto') e.closest('section')?.remove();
+    else e.remove();
+  }
+  corpo.querySelectorAll('[data-lv]:not([data-lv=queda])').forEach(e => e.closest('label').remove());
+  corpo.querySelectorAll('[data-m], [data-n], [data-cg], [data-cb], [data-cap]:not([data-cap=pico])').forEach(e => { if (e.matches('input,select,textarea')) e.disabled = true; });
+  // não sobra bloco vazio nem título sem conteúdo
+  corpo.querySelectorAll('.par').forEach(e => { if (!e.children.length) e.remove(); });
+  corpo.querySelectorAll('section').forEach(e => { if (e.children.length === 1 && e.firstElementChild.tagName === 'H3') e.remove(); });
+}
 function pintarPainel() {
   if (!est.painel) return;
+  if (!ui.editando && CADASTRO[est.painel]) {
+    est.painel = est.modo === 'bd' && no(est.sel) && ['tab', 'col', 'rel'].includes(est.painel) ? 'no' : CADASTRO[est.painel];
+    est.host = est.rd = est.reg = est.fm = null;
+  }
+  if (!ui.editando) est.aba = 'detalhes';
   if (adiar) return void (apertado ? addEventListener('pointerup', () => setTimeout(pintarPainel, 60), { once: true }) : setTimeout(pintarPainel));
   const f = document.activeElement?.id, y = $('p-corpo').scrollTop, [t, s, h, volta] = VISTAS[est.painel]();
-  $('p-topo').innerHTML = `${volta ? `<button class="fecha" id="p-volta" data-a="${volta}" aria-label="Voltar">${svg('volta')}</button>` : ''}<h2>${esc(t)}<small>${esc(s)}</small></h2><button class="fecha" id="p-fecha" aria-label="Fechar painel">${svg('x')}</button>`;
-  $('p-corpo').innerHTML = h; $('p-corpo').scrollTop = y;
+  $('p-topo').innerHTML = `${volta ? `<button class="fecha" id="p-volta" data-a="${volta}" aria-label="Voltar">${svg('volta')}</button>` : ''}<h2>${esc(t)}<small>${esc(s)}</small></h2><button class="fecha p-modo" data-a="alternarEdicao" aria-label="${rotuloModo()}">${svg(ui.editando ? 'editar' : 'olho')}</button><button class="fecha" id="p-fecha" aria-label="Fechar painel">${svg('x')}</button>`;
+  $('p-corpo').innerHTML = h; if (!ui.editando) soLeitura($('p-corpo')); $('p-corpo').scrollTop = y;
   if (f && $('painel').contains($(f))) $(f).focus({ preventScroll: true });
+}
+
+/** Troca a rede `i` com a de baixo. A primeira é a principal, e o gateway dela vai junto para o núcleo. */
+function trocarRedes(i) {
+  const nova = dados.redes[i + 1];
+  if (!i && nova.tipo === 'wan') return toast(WAN_PRINCIPAL, null, 5000);
+  editar(() => {
+    [dados.redes[i], dados.redes[i + 1]] = [nova, dados.redes[i]];
+    if (!i) dados.meta.lanGateway = nova.gateway || 'A definir';      // cada rede guarda o próprio gateway
+  }, 'Ordem atualizada', true);
 }
 
 /* ---------- ações do painel ---------- */
@@ -2241,12 +2413,15 @@ const ACOES = {
   salvarDns() {
     const r = est.reg, t = r.tipo, comIp = t === 'A' || t === 'AAAA', nome = r.nome.trim().replace(/\.$/, ''), alvoN = r.alvo.trim().replace(/\.$/, ''), porta = t === 'TXT' ? '' : r.porta.trim();
     const falha = (campo, msg) => { $('r-erro').textContent = msg; $('r-' + campo).focus(); };
-    const ehNome = v => /^(\*\.)?([a-z0-9_]([a-z0-9_-]*[a-z0-9_])?\.)*[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?$/i.test(v) && !ipValido(v);
+    const ehNome = v => /^(\*\.)?([a-z0-9_]([a-z0-9_-]*[a-z0-9_])?\.)*[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?$/i.test(v) && !ipValido(v) && !pareceIp(v);
+    const longo = v => v.split('.').some(p => p.length > 63), LONGO = 'Cada parte do nome, entre os pontos, tem no máximo 63 caracteres.';
     const end = t === 'A' ? ipv4(soIp(r.ip))?.join('.') : ipv6(soIp(r.ip));
     if (comIp && !end) return falha('ip', t === 'A' ? 'Digite um IPv4 válido, como 203.0.113.10.' : 'Digite um IPv6 válido, como 2001:db8::10.');
     if (!nome) return falha('nome', 'Digite o nome do DNS.');
     if (nome !== '@' && !ehNome(nome)) return falha('nome', 'Use só o nome, sem http:// nem espaços. Ex.: app.systekna.com.br');
+    if (longo(nome)) return falha('nome', LONGO);
     if (!comIp && t !== 'TXT') {
+      if (longo(alvoN)) return falha('alvo', LONGO);
       if (!alvoN || !ehNome(alvoN)) return falha('alvo', `Um ${t} aponta para um nome, não para um IP. Digite o nome ou troque o tipo para A.`);
       if (mesmo(alvoN, nome) && t === 'CNAME') return falha('alvo', 'Um CNAME não pode apontar para ele mesmo.');
     }
@@ -2254,6 +2429,10 @@ const ACOES = {
     if (porta && !portaValida(porta)) return falha('porta', 'A porta vai de 1 a 65535.');
     const igual = registros().find(n => n.id !== r.id && mesmo(n.label, nome) && n.tipo === t && n.porta === porta && (comIp ? no(ligDns(n.id)?.to, 'dns')?.label === end : t === 'TXT' ? n.valor === r.texto.trim() : (no(ligDns(n.id)?.to, 'dns')?.label || n.valor).toLowerCase() === alvoN.toLowerCase()));
     if (igual) return falha('nome', 'Este registro já está cadastrado.');
+    const outros = registros().filter(n => n.id !== r.id && mesmo(n.label, nome));
+    if (t === 'CNAME' && outros.length) return falha('nome', `${nome} já tem outro registro. Um nome com CNAME não pode ter mais nenhum.`);
+    if (outros.some(n => n.tipo === 'CNAME')) return falha('nome', `${nome} já é um CNAME. Um nome com CNAME não pode ter mais nenhum registro.`);
+    if (t === 'CNAME' && lacoCname(nome, alvoN, r.id)) return falha('alvo', 'Este CNAME fecha um laço: o destino volta para este mesmo nome.');
     const id = r.id || novoId('dns');
     editar(() => {
       const D = dados.nodes.dns, usados = ips().filter(i => dados.links.dns.some(l => l.to === i.id));
@@ -2319,9 +2498,9 @@ const ACOES = {
     const v = k => $('pin-' + k)?.value || '', t = est.pin, b = $('pin-ok'), falta = espera();
     if (t !== 'criar' && falta) return erro(`Muitas tentativas. Aguarde ${falta} segundos.`);
     if (['criar', 'trocar'].includes(t)) {
-      if (!/^\d{6,12}$/.test(v('novo'))) return erro('O PIN precisa ter de 6 a 12 números.');
-      if (/^(\d)\1+$/.test(v('novo')) || '01234567890123'.includes(v('novo')) || '98765432109876'.includes(v('novo'))) return erro('Este PIN é fácil de adivinhar. Evite repetições e sequências.');
-      if (v('novo') !== v('conf')) return erro('Os dois PINs não são iguais.');
+      const fraco = pinFraco(v('novo'));
+      if (fraco) return erro(fraco);
+      if (v('novo') !== v('conf')) return erro('Os dois campos não são iguais.');
     }
     erro(''); b.disabled = true;
     try {
@@ -2340,9 +2519,25 @@ const ACOES = {
     } catch (e) { console.error(e); b.disabled = false; erro(t === 'bio' ? 'A biometria foi cancelada ou não é permitida neste endereço.' : 'Não foi possível concluir. Nada foi alterado.'); }
   },
   atrib: v => { est.host.atrib = v; pintarPainel(); },
+  pedirLigarIp: v => { est.confirma = v; pintarPainel(); },
+  ligarIp(v) {
+    const [ip, host] = v.split('|'); est.confirma = false;
+    editar(() => { no(ip, 'dns').host = host; }, 'IP e host ligados', true);
+  },
+  desligarIp: v => editar(() => { delete no(v, 'dns').host; }, 'IP desligado do host', true),
+  copiarLink(v) {
+    const i = v.indexOf('|'), url = linkDoNo(v.slice(0, i), v.slice(i + 1));
+    (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => toast('Link copiado'), () => toast(url, null, 10000));
+  },
+  desligarRoteador: v => editar(() => { dados.links.lan = dados.links.lan.filter(l => l.from !== v || l.to !== centro('lan').id); }, 'Ligação removida', true),
   listaLan() { if (est.modo !== 'lan') irModo('lan'); est.host = est.rd = null; selecionar(null); abrirPainel('lan'); },
   editarHost(v) { est.host = null; est.aba = 'editar'; selecionar(v); abrirPainel('no'); },
-  alternarEdicao() { ui.editando = !ui.editando; salvarUi(); pintarPainel(); toast(ui.editando ? 'Modo Edição ativo' : 'Modo Visualização (somente leitura)'); },
+  editarCarga: v => ACOES.editarHost(v),
+  alternarEdicao() {
+    ui.editando = !ui.editando; salvarUi();
+    est.confirma = false; est.apagar = null; if (!ui.editando) est.aba = 'detalhes';
+    pintarTudo(); toast(ui.editando ? 'Modo Edição ativo' : 'Modo Visualização (somente leitura)');
+  },
   desfazerAcao() { desfazer(); },
   refazerAcao() { refazer(); },
   editarRede(v) { est.rd = rascunhoRede(dados.redes.find(d => d.id === v)); selecionar(null); abrirPainel('rede'); },
@@ -2350,6 +2545,7 @@ const ACOES = {
     if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para duplicar redes.');
     const orig = dados.redes.find(d => d.id === v);
     if (!orig) return;
+    if (dados.redes.length >= MAX_REDES) return toast(`O limite é de ${MAX_REDES} redes.`);
     editar(() => {
       const nova = { ...orig, id: novoId('rede'), nome: `${orig.nome} (cópia)`.slice(0, 40) };
       if (nova.tipo === 'wan' || nova.cidr === '0.0.0.0/0') { nova.tipo = 'wan'; nova.cidr = '0.0.0.0/0'; }
@@ -2361,15 +2557,15 @@ const ACOES = {
     if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para reordenar redes.');
     const i = dados.redes.findIndex(d => d.id === v);
     if (i <= 0) return;
-    editar(() => { [dados.redes[i - 1], dados.redes[i]] = [dados.redes[i], dados.redes[i - 1]]; }, 'Ordem atualizada', true);
+    trocarRedes(i - 1);
   },
   descerRede(v) {
     if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para reordenar redes.');
     const i = dados.redes.findIndex(d => d.id === v);
     if (i < 0 || i >= dados.redes.length - 1) return;
-    editar(() => { [dados.redes[i], dados.redes[i + 1]] = [dados.redes[i + 1], dados.redes[i]]; }, 'Ordem atualizada', true);
+    trocarRedes(i);
   },
-  novaRede() { est.rd = rascunhoRede(); selecionar(null); abrirPainel('rede'); if (!movel()) $('g-nome').focus(); },
+  novaRede() { if (dados.redes.length >= MAX_REDES) return toast(`O limite é de ${MAX_REDES} redes.`); est.rd = rascunhoRede(); selecionar(null); abrirPainel('rede'); if (!movel()) $('g-nome').focus(); },
   salvarHost() {
     const IPS = ['ip', 'gateway', 'dns1', 'dns2'], r = est.host, v = k => IPS.includes(k) ? soIp(r[k]) : String(r[k] || '').trim(), d = redeDe(r), f = faixa(d.cidr);
     const falha = (k, msg) => { $('h-erro').textContent = msg; $('h-' + k).focus(); };
@@ -2381,6 +2577,7 @@ const ACOES = {
     if (v('ip') && !ip) return falha('ip', 'Digite um IPv4 válido, como 192.168.0.10.');
     if (ip && f && !naFaixa(ip, f)) return falha('ip', `Este IP não serve para hosts da rede ${d.nome} (${f.texto}). Use de ${numIp(f.ini + 1)} a ${numIp(f.fim - 1)}.`);
     if (ip && ip === d.gateway) return falha('ip', 'Este IP já é o do gateway.');
+    if (ip && d.tipo === 'wan' && !ipPublico(ip)) return falha('ip', 'Na Internet (WAN), o host precisa de um IP público. Endereços privados e reservados não servem.');
     const dono = ip && dados.nodes.lan.find(n => n.id !== r.id && n.ip === ip);
     if (dono) return falha('ip', `Este IP já é usado por ${dono.nome || 'outro host'}. Livre: ${ipLivre(d, r.id) || 'nenhum'}.`);
     for (const k of ['gateway', 'dns1', 'dns2']) if (v(k) && !ipv4(v(k))) return falha(k, 'Digite um IPv4 válido ou deixe em branco.');
@@ -2395,7 +2592,8 @@ const ACOES = {
       if (!n) dados.nodes.lan.push(n = { id, layer: 'host' });
       Object.assign(n, { nome: v('nome'), ip: ip || '', disp: r.disp, rede: d.id, atrib: r.atrib, gateway: v('gateway') === d.gateway ? '' : v('gateway'), dns1: v('dns1'), dns2: v('dns2'), mac: mac || '', sub: v('sub'), ...nums, moeda: r.moeda });
       const l = ligLan(id), para = no(r.ligado, 'lan') ? r.ligado : centro('lan').id;
-      if (l) Object.assign(l, { to: para, label: r.conexao }); else dados.links.lan.push({ id: novoId('lnk'), from: id, to: para, label: r.conexao, color: '#64748b' });
+      if (!r.ligado) dados.links.lan = dados.links.lan.filter(x => x.from !== id);
+      else if (l) Object.assign(l, { to: para, label: r.conexao }); else dados.links.lan.push({ id: novoId('lnk'), from: id, to: para, label: r.conexao, color: '#64748b' });
     }, r.id ? 'Host atualizado' : 'Host cadastrado');
     est.host = null; est.aba = 'detalhes'; selecionar(id); abrirPainel('no');
   },
@@ -2405,10 +2603,12 @@ const ACOES = {
   },
   salvarRede() {
     const r = est.rd, v = k => ['nome', 'vlan'].includes(k) ? String(r[k] || '').trim() : soIp(r[k]);
-    const ehWan = r.tipo === 'wan' || (v('base') === '0.0.0.0' && ['0', '0.0.0.0'].includes(String(r.masc || '').trim()));
+    const ehWan = v('base') === '0.0.0.0' && ['0', '/0', '0.0.0.0'].includes(String(r.masc || '').trim());      // vale o que está nos campos
     const f = ehWan ? { texto: '0.0.0.0/0', ini: 0, fim: 4294967295, mascara: '0.0.0.0', hosts: 0 } : faixaForm(r);
     const falha = (k, msg) => { $('g-erro').textContent = msg; $('g-' + k).focus(); };
     if (!v('nome')) return falha('nome', 'Dê um nome à rede.');
+    if (!r.id && dados.redes.length >= MAX_REDES) return falha('nome', `O limite é de ${MAX_REDES} redes.`);
+    if (ehWan && r.id === dados.redes[0].id) return falha('base', WAN_PRINCIPAL);
     if (!ehWan && !ipv4(v('base'))) return falha('base', 'Digite o IP da rede, como 192.168.10.0.');
     if (!f) return falha('masc', 'Digite uma máscara válida, como 255.255.255.0 ou 24.');
     const o = ehWan ? null : dados.redes.find(d => { const g = d.id !== r.id && d.tipo !== 'wan' && d.cidr !== '0.0.0.0/0' && faixa(d.cidr); return g && g.ini <= f.fim && f.ini <= g.fim; });
@@ -2455,14 +2655,20 @@ const ACOES = {
     if (!movel()) $('n-label')?.select();      // já pode digitar o nome
   },
   excluir() {
-    const id = est.sel, m = est.modo, nome = no(id).label;
+    const id = est.sel, m = est.modo, n = no(id);
+    if (!n) return;
+    // o atalho Delete chega aqui sem passar pelos botões desativados do painel
+    if (n.layer === 'center') return toast('O núcleo é fixo: não pode ser excluído.');
+    if (n.layer === 'ip' && entradas(id).length) return toast('Para excluir, mova antes os DNS dele para outro IP.');
+    const nome = n.label;
     est.reg = null;
     editar(() => {
       // CNAME e MX que apontavam para o DNS excluído guardam o nome dele
       if (m === 'dns' && !ehIp(no(id))) for (const l of entradas(id)) no(l.from).valor = nome;
       const usado = m === 'dns' && ligDns(id)?.to;
       if (usado && no(usado).layer === 'ip' && entradas(usado).length === 1) dados.nodes.dns = dados.nodes.dns.filter(n => n.id !== usado);
-      if (m === 'lan') for (const l of entradas(id)) l.to = centro('lan').id;     // quem passava por ele volta ao gateway
+      // quem passava por ele volta ao gateway; host da Internet fica sem ligação
+      if (m === 'lan') for (const l of entradas(id)) if (redeDe(no(l.from)).tipo !== 'wan') l.to = centro('lan').id;
       dados.nodes[m] = dados.nodes[m].filter(n => n.id !== id); dados.links[m] = dados.links[m].filter(l => l.from !== id && l.to !== id); }, `${nome} excluído`, true);
     if (m !== 'arch' && est.painel) abrirPainel(m);
   },
@@ -2474,6 +2680,7 @@ const ACOES = {
   zerar() {
     const v = k => $('z-' + k).value.trim();
     if (!v('brand')) { $('z-erro').textContent = 'Dê um nome ao projeto.'; return $('z-brand').focus(); }
+    if (soIp(v('lanGateway')) === '0.0.0.0') { $('z-erro').textContent = WAN_PRINCIPAL; return $('z-lanGateway').focus(); }
     const meta = { brand: v('brand') };
     for (const k of ['dns', 'ip', 'lanGateway']) meta[k] = (k === 'dns' ? v(k) : soIp(v(k))) || 'A definir';
     const redes = [{ id: 'rede_principal', nome: 'Rede principal', cidr: v('lanGateway').includes('/') ? v('lanGateway') : '' }];
@@ -2486,7 +2693,7 @@ const ACOES = {
     if (id === projId) return fecharPainel();
     const d = ler(KEYS.projeto + id);
     if (!d?.nodes) return erro('Este projeto não pôde ser lido.');
-    mostrarProjeto(id, sanear(d), `${d.meta?.brand || 'Projeto'} aberto`);
+    try { mostrarProjeto(id, sanear(d), `${d.meta?.brand || 'Projeto'} aberto`); } catch (e) { console.error(e); erro(NAO_ABRIU); }
   },
   duplicar() { const d = JSON.parse(JSON.stringify(dados)); d.meta.brand = txt(d.meta.brand, 110) + ' (cópia)'; mostrarProjeto(novoId('p'), d, 'Cópia criada e aberta'); salvar(); },
   pedirApagar: id => { est.apagar = id; pintarPainel(); },
@@ -2497,7 +2704,10 @@ const ACOES = {
     if (id === projId && !prox) return erro('Crie outro projeto antes de excluir este.');
     try { apagarChave(KEYS.projeto + id); } catch { return erro('O navegador não deixou excluir.'); }
     gravar(KEYS.indice, { atual: id === projId ? prox.id : projId, lista: resto });
-    if (id === projId) mostrarProjeto(prox.id, sanear(ler(KEYS.projeto + prox.id)));
+    if (id === projId) {
+      let abriu = false; try { abriu = mostrarProjeto(prox.id, sanear(ler(KEYS.projeto + prox.id))); } catch (e) { console.error(e); }
+      if (!abriu) mostrarProjeto(novoId('p'), vazio());      // o excluído não pode voltar a ser salvo
+    }
     abrirPainel('projetos'); toast('Projeto excluído');
   },
   backup() {
@@ -2542,6 +2752,7 @@ $('painel').addEventListener('input', e => {
     const eraLivre = est.host.ip === ipLivre(redeDe(est.host), est.host.id);
     est.host[h] = e.target.value;
     // ao trocar de rede, sugere um IP livre da nova
+    if (h === 'rede' && !est.host.id && ['', centro('lan').id].includes(est.host.ligado)) est.host.ligado = ligadoPadrao(redeDe(est.host));
     if (h === 'rede') { if (eraLivre || !naFaixa(est.host.ip, faixa(redeDe(est.host).cidr))) est.host.ip = est.host.atrib === 'fixo' ? ipLivre(redeDe(est.host), est.host.id) : ''; pintarPainel(); }
   }
  const k = e.target.dataset.r; if (k && est.reg) { est.reg[k] = e.target.value; if (k === 'tipo') pintarPainel(); } if (e.target.id === 'b-q') { est.busca = e.target.value; $('b-r').innerHTML = resultados(); } });
@@ -2559,7 +2770,7 @@ function aoMudarCampo(t) {
     for (const m of MODOS) { mostrarNucleo(m); if (mundo[m].codigo) mundo[m].codigo.visible = ui.codigo; }
   } else if (d.n) {
     if (d.n === 'label' && !v) { toast('O rótulo não pode ficar vazio'); return pintarPainel(); }
-    if (d.n === 'portas' && lerPortas(v).some(p => !portaValida(p))) { toast('Cada porta vai de 1 a 65535'); return pintarPainel(); }
+    if (d.n === 'portas' && lerPortas(v).some(p => !partesPorta(p))) { toast('Cada porta vai de 1 a 65535'); return pintarPainel(); }
     if (d.n === 'label' && est.modo === 'dns' && !ipValido(v)) { toast('Digite um IP válido'); return pintarPainel(); }
     editar(() => {
       const n = no(est.sel); n[d.n] = v;
@@ -2572,7 +2783,7 @@ function aoMudarCampo(t) {
     dados.meta[d.m] = v = ehCampoIp ? soIp(v) : v;
     if (fx) dados.redes[0].cidr = fx.texto;
     // gateway novo fora da faixa: a rede principal acompanha
-    if (d.m === 'lanGateway' && ipv4(v) && !naFaixa(v, faixa(dados.redes[0].cidr))) dados.redes[0].cidr = faixa(v + '/24').texto;
+    if (d.m === 'lanGateway' && ipv4(v) && !naFaixa(v, faixa(dados.redes[0].cidr))) dados.redes[0].cidr = faixa(`${v}/${faixa(dados.redes[0].cidr)?.bits ?? 24}`).texto;     // mantém a máscara
   }, 'Projeto atualizado');
 }
 
@@ -2591,11 +2802,21 @@ $('arquivo').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const j = JSON.parse(await f.text());
+    if (travado) return;
     const l = (Array.isArray(j?.projetos) ? j.projetos : [j]).filter(d => d?.nodes && MODOS.some(m => Array.isArray(d.nodes[m])));
     if (!l.length) throw 0;
+    // acima do limite, nada é importado: cortar apagaria redes e custos sem a pessoa saber
+    for (const d of l) {
+      const redes = new Set((Array.isArray(d.redes) ? d.redes : []).filter(x => x?.id).map(x => String(x.id))).size;
+      const custos = (Array.isArray(d.custos) ? d.custos : []).filter(x => numOk(x?.valor, CUSTO_MAX)).length;
+      const [n, max, o] = redes > MAX_REDES ? [redes, MAX_REDES, 'redes'] : custos > MAX_CUSTOS ? [custos, MAX_CUSTOS, 'custos'] : [];
+      if (n) return erro(`Arquivo recusado: o projeto "${txt(d.meta?.brand, 60) || 'sem nome'}" tem ${n} ${o} e o limite é ${max}. Nada foi importado.`);
+    }
     // cada projeto do arquivo entra como um projeto novo: nada do que já existe é trocado
-    for (const d of l.reverse()) { mostrarProjeto(novoId('p'), sanear(d)); salvar(); }
-    toast(l.length > 1 ? `${l.length} projetos importados` : `${dados.meta.brand} importado`);
+    let ok = 0;
+    for (const d of l.reverse()) try { if (mostrarProjeto(novoId('p'), sanear(d))) { salvar(); ok++; } } catch (e) { console.error(e); }
+    if (!ok) throw 0;
+    toast(ok < l.length ? `${ok} de ${l.length} projetos importados` : ok > 1 ? `${ok} projetos importados` : `${dados.meta.brand} importado`);
   } catch { erro('Arquivo inválido. Use um JSON exportado por este app.'); }
 };
 /** Junta a cena WebGL com os rótulos HTML em um canvas. */
@@ -2710,7 +2931,7 @@ const consumoTxt = c => ['cpu', 'ram', 'disco'].filter(k => c[k]).map(k => capVa
 const especTxt = h => ['cpu', 'ram', 'disco'].filter(k => h[ESPEC[k][0]]).map(k => capValor(k, h[ESPEC[k][0]])).join(', ');
 function blocoCarga(h) {
   const cg = cargaHost(h, propagar(est.quedas)), tem = h.vcpu || h.ram || h.disco;
-  return `<section><h3>Capacidade e custo</h3>${cg ? Object.keys(cg.pct).map(k => capBarra(k, cg.uso[k], h[ESPEC[k][0]])).join('') : `<p class="nota">${tem ? 'Este servidor está fora do ar na simulação.' : 'Informe vCPU, memória e disco para ver o uso deste servidor na cena.'}</p>`}${h.custo ? `<dl><dt>Custo por mês</dt><dd>${dinheiro(h.custo, h.moeda)}</dd></dl>` : ''}<button class="bt" data-a="editarHost" data-v="${esc(h.id)}">${tem ? 'Alterar' : 'Informar'} capacidade e custo</button></section>`;
+  return `<section><h3>Capacidade e custo</h3>${cg ? Object.keys(cg.pct).map(k => capBarra(k, cg.uso[k], h[ESPEC[k][0]])).join('') : `<p class="nota">${tem ? 'Este servidor está fora do ar na simulação.' : 'Informe vCPU, memória e disco para ver o uso deste servidor na cena.'}</p>`}${h.custo ? `<dl><dt>Custo por mês</dt><dd>${dinheiro(h.custo, h.moeda)}</dd></dl>` : ''}<button class="bt" data-a="editarCarga" data-v="${esc(h.id)}">${tem ? 'Alterar' : 'Informar'} capacidade e custo</button></section>`;
 }
 function formCarga(n) {
   const c = n.carga, inp = (k, rot, ex, v, x) => `<label class="campo">${rot}<input id="cg-${k}" data-cg="${k}" autocomplete="off" placeholder="${ex}" value="${v}" ${x}></label>`;
@@ -2760,6 +2981,7 @@ VISTAS.custos = () => {
 ACOES.verCustos = () => abrirPainel('custos');
 ACOES.somarCusto = () => {
   const nome = $('cst-nome').value.trim(), valor = lerNum($('cst-valor').value), m = $('cst-moeda').value;
+  if (dados.custos.length >= MAX_CUSTOS) return erro(`O limite é de ${MAX_CUSTOS} outros custos. Remova um antes de adicionar.`);
   if (!nome) { erro('Digite o nome do custo.'); return $('cst-nome').focus(); }
   if (!(valor > 0 && valor <= CUSTO_MAX)) { erro('Digite um valor maior que zero, como 29,90.'); return $('cst-valor').focus(); }
   document.activeElement?.blur(); editar(() => { dados.custos.push({ id: novoId('cst'), nome, valor, moeda: m }); }, 'Custo adicionado');
@@ -2950,7 +3172,7 @@ function montarRelatorio(tipo) {
       resumo: () => [['Gateway principal', M.lanGateway], ['Redes', dados.redes.map(d => d.nome).join(', ')], ['Hosts', String(hosts.length)], ['Dispositivos', Object.entries(DISP).map(([k, v]) => [v[0], hosts.filter(n => n.disp === k).length]).filter(x => x[1]).map(x => `${x[0]}: ${x[1]}`).join(', ')]],
       corpo() {
         p.titulo('Redes');
-        p.tabela(['Rede', 'Faixa e máscara', 'Gateway', 'DNS', 'DHCP', 'VLAN', 'Hosts'], [80, 95, 80, 80, 90, 45, 45], dados.redes.map(d => [d.nome, d.cidr ? `${d.cidr} ${faixa(d.cidr).mascara}` : '', d.gateway, [d.dns1, d.dns2].filter(Boolean).join(' '), d.dhcpIni && d.dhcpFim ? `${d.dhcpIni} a ${d.dhcpFim}` : '', d.vlan, String(hostsDe(d.id).length)]));
+        p.tabela(['Rede', 'Faixa e máscara', 'Gateway', 'DNS', 'DHCP', 'VLAN', 'Hosts'], [80, 95, 80, 80, 90, 45, 45], dados.redes.map(d => [d.nome, d.cidr ? `${d.cidr} ${faixa(d.cidr)?.mascara || '0.0.0.0'}` : '', d.gateway, [d.dns1, d.dns2].filter(Boolean).join(' '), d.dhcpIni && d.dhcpFim ? `${d.dhcpIni} a ${d.dhcpFim}` : '', d.vlan, String(hostsDe(d.id).length)]));
         p.titulo('Hosts por rede');
         for (const d of dados.redes) {
           const hs = hostsDe(d.id).sort((a, b) => (ipNum(a.ip) ?? 1e12) - (ipNum(b.ip) ?? 1e12));
@@ -2958,7 +3180,7 @@ function montarRelatorio(tipo) {
           if (!hs.length) { vazio('Nenhum host nesta rede.'); continue; }
           p.tabela(['Host', 'IP', 'Dispositivo', 'Ligado a', 'Serviços', 'Detalhes'], [90, 80, 75, 80, 95, 95], hs.map(n => {
             const l = ligLan(n.id), ex = [n.gateway && `Gateway ${n.gateway}`, (n.dns1 || n.dns2) && `DNS ${[n.dns1, n.dns2].filter(Boolean).join(', ')}`, n.mac && `MAC ${n.mac}`, n.sub].filter(Boolean).join('; ');
-            return [n.nome || n.label, (n.ip || 'DHCP') + (n.ip && n.atrib === 'dhcp' ? ' (DHCP)' : ''), DISP[n.disp][0], l ? nomeDe(l.to, 'lan') + (l.label !== 'LAN' ? ` (${l.label})` : '') : '', servicosDoHost(n.id).map(x => x.label + (x.portas ? ` ${doisPontos(x.portas)}` : '')).join(', '), ex];
+            return [n.nome || n.label, (n.ip || 'DHCP') + (n.ip && n.atrib === 'dhcp' ? ' (DHCP)' : ''), DISP[n.disp][0], l ? nomeDe(l.to, 'lan') + (l.label !== 'LAN' ? ` (${l.label})` : '') : 'Sem ligação', servicosDoHost(n.id).map(x => x.label + (x.portas ? ` ${doisPontos(x.portas)}` : '')).join(', '), ex];
           }));
         }
         quedas('lan');
@@ -3081,27 +3303,30 @@ const singular = s => /oes$/i.test(s) ? s.slice(0, -3) + 'ao' : /[aeiou]is$/i.te
 const tamanhoOk = (t, v) => TIPOS_BD[t][1] === 1 ? /^\d{1,5}$/.test(v) && +v > 0 : TIPOS_BD[t][1] === 2 ? /^\d{1,2}(,\d{1,2})?$/.test(v) && +v.split(',')[0] > 0 && +(v.split(',')[1] || 0) <= +v.split(',')[0] : true;
 const tamanhoPadrao = t => ({ VARCHAR: '120', CHAR: '2', DECIMAL: '10,2' }[t] || '');
 
+/** Texto de uma linha só: no SQL ele vai para um comentário, e uma quebra viraria comando. */
+const umaLinha = s => String(s ?? '').replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ');
+
 function sanearBd(bruto, r) {
   const vb = new Set(), vt = new Set(), vl = new Set(), usada = new Set();
   const lista = (l, v) => (Array.isArray(l) ? l : []).filter(x => x?.id && !v.has(String(x.id)) && v.add(String(x.id)));
   r.bancos = lista(bruto?.bancos, vb).map(b => {
     const [m, id] = String(b.onde || '').split('|');
-    return { id: txt(b.id, 60), nome: ident(b.nome) || 'banco', sgbd: SGBD[b.sgbd] ? b.sgbd : 'mysql', onde: ['arch', 'lan'].includes(m) && r.nodes[m].some(n => n.id === id) ? `${m}|${id}` : '', sub: txt(b.sub) };
+    return { id: txt(b.id, 60), nome: ident(b.nome) || 'banco', sgbd: Object.hasOwn(SGBD, b.sgbd) ? b.sgbd : 'mysql', onde: ['arch', 'lan'].includes(m) && r.nodes[m].some(n => n.id === id) ? `${m}|${id}` : '', sub: umaLinha(txt(b.sub)) };
   });
   const tabs = lista(bruto?.nodes?.bd, vt);
   if (tabs.length && !r.bancos.length) r.bancos.push({ id: 'bd_principal', nome: 'banco', sgbd: 'mysql', onde: '', sub: '' });
   r.nodes.bd = tabs.map(t => ({
-    id: txt(t.id, 60), label: ident(t.label) || 'tabela', sub: txt(t.sub), layer: 'tabela', icon: 'tabela',
+    id: txt(t.id, 60), label: ident(t.label) || 'tabela', sub: umaLinha(txt(t.sub)), layer: 'tabela', icon: 'tabela',
     banco: r.bancos.some(b => b.id === t.banco) ? t.banco : r.bancos[0].id,
     colunas: lista(t.colunas, new Set()).map(c => {
-      const tipo = TIPOS_BD[c.tipo] ? c.tipo : 'VARCHAR', pk = !!c.pk;
-      return { id: txt(c.id, 60), nome: ident(c.nome) || 'coluna', tipo, tam: TIPOS_BD[tipo][1] ? (tamanhoOk(tipo, String(c.tam ?? '')) ? String(c.tam) : tamanhoPadrao(tipo)) : '', pk, nn: pk || !!c.nn, uq: !!c.uq, ai: pk && !!c.ai && INTEIROS.includes(tipo), padrao: txt(c.padrao).replace(/\s+/g, ' '), sub: txt(c.sub).replace(/\s+/g, ' ') };
+      const tipo = Object.hasOwn(TIPOS_BD, c.tipo) ? c.tipo : 'VARCHAR', pk = !!c.pk;
+      return { id: txt(c.id, 60), nome: ident(c.nome) || 'coluna', tipo, tam: TIPOS_BD[tipo][1] ? (tamanhoOk(tipo, String(c.tam ?? '')) ? String(c.tam) : tamanhoPadrao(tipo)) : '', pk, nn: pk || !!c.nn, uq: !!c.uq, ai: pk && !!c.ai && INTEIROS.includes(tipo), padrao: txt(c.padrao).replace(/\s+/g, ' '), sub: umaLinha(txt(c.sub)) };
     })
   }));
   const tb = id => r.nodes.bd.find(t => t.id === String(id));
   r.links.bd = lista(bruto?.links?.bd, vl).filter(l => tb(l.from)?.colunas.some(c => c.id === l.de) && tb(l.to)?.colunas.some(c => c.id === l.para) && !usada.has(l.from + '|' + l.de) && usada.add(l.from + '|' + l.de)).map(l => {
     const card = l.card === '11' ? '11' : 'n1';
-    return { id: txt(l.id, 60), from: String(l.from), to: String(l.to), de: l.de, para: l.para, card, apagar: APAGAR[l.apagar] ? l.apagar : 'RESTRICT', label: card === '11' ? '1:1' : 'N:1', color: tb(l.from).banco === tb(l.to).banco ? COR_BD : COR_CRUZA };
+    return { id: txt(l.id, 60), from: String(l.from), to: String(l.to), de: l.de, para: l.para, card, apagar: Object.hasOwn(APAGAR, l.apagar) ? l.apagar : 'RESTRICT', label: card === '11' ? '1:1' : 'N:1', color: tb(l.from).banco === tb(l.to).banco ? COR_BD : COR_CRUZA };
   });
 }
 /** Bancos de exemplo, ligados aos três serviços de banco da demonstração. */
@@ -3207,6 +3432,7 @@ function diagnosticoBd(add) {
   const av = (t, x) => add('aviso', 'bd', t.id, `${nomeTab(t)}: ${x}`);
   const vistos = {};
   for (const b of dados.bancos) { const k = `${b.onde || b.id}|${b.nome.toLowerCase()}`; if (vistos[k]) add('aviso', 'bd', tabelasDe(b.id)[0]?.id || '', `O banco ${b.nome} está repetido em ${lugar(b)}`); vistos[k] = 1; if (!tabelasDe(b.id).length) add('info', 'bd', '', `O banco ${b.nome} ainda não tem tabelas`); if (!b.onde) add('info', 'bd', tabelasDe(b.id)[0]?.id || '', `O banco ${b.nome} ainda não informa em qual serviço ou servidor fica`); }
+  for (const b of dados.bancos) for (const e of errosSql(b)) add('aviso', 'bd', e.id, e.texto);
   for (const t of dados.nodes.bd) {
     if (tabelasDe(t.banco).some(x => x !== t && mesmo(x.label, t.label))) av(t, 'já existe outra tabela com este nome no banco');
     if (!t.colunas.length) av(t, 'não tem nenhuma coluna'); else if (!t.colunas.some(c => c.pk)) av(t, 'não tem chave primária');
@@ -3223,6 +3449,39 @@ function diagnosticoBd(add) {
 }
 
 /* ---------- SQL ---------- */
+/* Limites conferidos na documentação oficial de cada sistema. Onde o limite depende da configuração do servidor, vale o maior. */
+const LIM_DECIMAL = { mysql: [65, 30], mariadb: [65, 38], postgres: [1000], sqlserver: [38], oracle: [38] };
+const LIM_TEXTO = { VARCHAR: { mysql: 16383, mariadb: 16383, sqlserver: 4000, oracle: 32767 }, CHAR: { mysql: 255, mariadb: 255, sqlserver: 4000, oracle: 2000 } };
+const PADRAO_DATA = { DATE: /^\d{4}-\d{2}-\d{2}$/, TIME: /^\d{2}:\d{2}(:\d{2})?$/, DATETIME: /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?$/ };
+/** O que faria o sistema escolhido recusar o script. Devolve [{ id da tabela, texto }]. */
+function errosSql(b) {
+  const s = b.sgbd, my = s === 'mysql' || s === 'mariadb', r = [];
+  for (const t of tabelasDe(b.id)) {
+    const erra = x => r.push({ id: t.id, texto: `${nomeTab(t)}: ${x}` }), pk = t.colunas.filter(c => c.pk);
+    const unicas = new Set([...t.colunas.filter(c => c.uq), ...dados.links.bd.filter(l => l.from === t.id && l.card === '11').map(l => coluna(t, l.de))]);
+    if (t.colunas.filter(c => c.ai).length > 1 && (my || s === 'sqlserver' || s === 'oracle')) erra(`${SGBD[s]} aceita só uma coluna com numeração automática`);
+    for (const c of t.colunas) {
+      const chaveDela = c.pk ? 'chave primária' : unicas.has(c) ? 'única' : '';
+      // o MariaDB aceita texto longo como único, mas não como chave primária
+      if (chaveDela && ['TEXT', 'JSON', 'BLOB'].includes(c.tipo) && (['mysql', 'sqlserver', 'oracle'].includes(s) || (s === 'mariadb' && c.pk))) erra(`${c.nome} é ${c.tipo}, que o ${SGBD[s]} não aceita como ${chaveDela}`);
+      if (my && c.ai && pk.length > 1 && pk[0] !== c && !c.uq) erra(`no ${SGBD[s]}, a numeração automática de ${c.nome} exige que ela seja a primeira coluna da chave`);
+      const [a, d = 0] = String(c.tam).split(',').map(Number), ld = LIM_DECIMAL[s], lt = LIM_TEXTO[c.tipo]?.[s];
+      if (c.tipo === 'DECIMAL' && ld && (a > ld[0] || d > (ld[1] ?? ld[0]))) erra(`${c.nome} ${tipoTxt(c)} passa do limite do ${SGBD[s]}, de ${ld[0]} dígitos${ld[1] ? ` e ${ld[1]} casas` : ''}`);
+      if (lt && a > lt) erra(`${c.nome} ${tipoTxt(c)} passa do limite do ${SGBD[s]}, de ${lt} caracteres`);
+      const v = c.padrao.replace(/^'(.*)'$/, '$1');
+      if (!c.padrao || c.ai) continue;
+      if (/^null$/i.test(c.padrao)) { if (c.nn) erra(`${c.nome} é obrigatória e não pode ter NULL como valor padrão`); continue; }
+      if (s === 'sqlite') continue;                        // o SQLite aceita qualquer texto como padrão
+      const agora = /^(now\(\)|current_timestamp(\(\))?|getdate\(\)|agora|hoje)$/i.test(v);
+      const ruim = [...INTEIROS, 'DECIMAL', 'DOUBLE'].includes(c.tipo) ? !/^-?\d+(\.\d+)?$/.test(v)
+        : c.tipo === 'BOOLEAN' ? !/^(1|0|true|false|sim|nao|não)$/i.test(v)
+          : PADRAO_DATA[c.tipo] ? !agora && !PADRAO_DATA[c.tipo].test(v)
+            : my && !!LIM_TEXTO[c.tipo] && v.length > a;
+      if (ruim) erra(`o valor padrão "${c.padrao}" não serve para ${c.nome}, que é ${tipoTxt(c)}`);
+    }
+  }
+  return r;
+}
 function gerarSql(b) {
   const s = b.sgbd, my = s === 'mysql' || s === 'mariadb', q = n => my ? `\`${n}\`` : s === 'sqlserver' ? `[${n}]` : `"${s === 'oracle' ? n.toUpperCase() : s === 'postgres' ? n.toLowerCase() : n}"`;
   const tipo = c => (TIPOS_BD[c.tipo][2][s] || TIPOS_BD[c.tipo][2].x || c.tipo).replace('#', c.tam);
@@ -3249,16 +3508,17 @@ function gerarSql(b) {
   else if (s === 'postgres') o.push(`-- Crie o banco e conecte nele antes de rodar o resto:`, `-- CREATE DATABASE ${q(b.nome)};`, '');
   else if (s === 'sqlserver') o.push(`CREATE DATABASE ${q(b.nome)};`, 'GO', `USE ${q(b.nome)};`, 'GO', '');
   else if (s === 'oracle') o.push(`-- Rode conectado ao usuário (schema) ${b.nome.toUpperCase()}.`, '');
+  if (s === 'sqlite') o.push('-- O SQLite só confere chaves estrangeiras com este PRAGMA, que vale por conexão: rode em cada conexão do sistema.', 'PRAGMA foreign_keys = ON;', '');
   const fks = [], fora = [];
   for (const l of dados.links.bd) if (tabs.some(t => t.id === l.from)) (cruza(l) ? fora : fks).push(l);
   for (const t of tabs) {
-    if (t.sub) o.push(`-- ${t.sub}`);
+    if (t.sub) o.push(`-- ${umaLinha(t.sub)}`);
     if (!t.colunas.length) { o.push(`-- ${t.label} ainda não tem colunas`, ''); continue; }
     const pk = t.colunas.filter(c => c.pk), li = [];
     const uk = new Set([...t.colunas.filter(c => c.uq), ...dados.links.bd.filter(l => l.from === t.id && l.card === '11').map(l => coluna(t, l.de))].filter(c => !(pk.length === 1 && c.pk)));
     for (const c of t.colunas) {
       const auto = c.ai && (s !== 'sqlite' || pk.length === 1), liteId = s === 'sqlite' && auto;
-      li.push([`${q(c.nome)} ${tipo(c)}${padrao(c)}${liteId ? ' PRIMARY KEY AUTOINCREMENT' : auto ? (my ? '' : s === 'sqlserver' ? ' IDENTITY(1,1)' : ' GENERATED BY DEFAULT AS IDENTITY') : ''}${c.nn && !liteId ? ' NOT NULL' : ''}${auto && my ? ' AUTO_INCREMENT' : ''}`, c.sub]);
+      li.push([`${q(c.nome)} ${tipo(c)}${padrao(c)}${liteId ? ' PRIMARY KEY AUTOINCREMENT' : auto ? (my ? '' : s === 'sqlserver' ? ' IDENTITY(1,1)' : ' GENERATED BY DEFAULT AS IDENTITY') : ''}${c.nn && !liteId ? ' NOT NULL' : ''}${auto && my ? ' AUTO_INCREMENT' : ''}`, umaLinha(c.sub)]);
     }
     if (pk.length && !(s === 'sqlite' && pk.length === 1 && pk[0].ai)) li.push([`PRIMARY KEY (${pk.map(c => q(c.nome)).join(', ')})`]);
     for (const c of uk) li.push([`UNIQUE (${q(c.nome)})`]);
@@ -3283,6 +3543,25 @@ const segNo = v => `<section><div class="campo">O nó é${seg([['tabela', 'Tabel
 const itemTab = t => `<li><button data-a="ir" data-m="bd" data-v="${esc(t.id)}">${svg('tabela')}<span>${esc(t.label)}</span><em>${nCol(t.colunas.length)}</em></button></li>`;
 
 /** Bloco "Banco de dados" na ficha do serviço ou do servidor. */
+/** Do registro DNS direto para o banco do serviço dele. */
+function blocoBancoDns(x) {
+  const l = x ? bancosEm('arch|' + x.id) : [];
+  return l.length ? `<section><h3>Banco de dados</h3><ul class="lista menu">${l.map(b => `<li><button data-a="abrirBanco" data-v="${esc(b.id)}">${svg('db')}<span>${esc(b.nome)}<small>${SGBD[b.sgbd]} · ${nTab(tabelasDe(b.id).length)}</small></span>${svg('seta')}</button></li>`).join('')}</ul></section>` : '';
+}
+/** IP do DNS e host da rede. A ligação só é gravada depois de confirmada: um IP igual pode ser de um intermediário. */
+function blocoIpHost(n) {
+  const doIp = ehIp(n), hosts = dados.nodes.lan.filter(h => h.layer === 'host');
+  const ligados = doIp ? hosts.filter(h => h.id === n.host).map(h => [n, h]) : ips().filter(i => i.host === n.id).map(i => [i, n]);
+  const sugeridos = (doIp ? (n.host ? [] : hosts.filter(h => h.ip && h.ip === n.label).map(h => [n, h])) : ips().filter(i => !i.host && n.ip && i.label === n.ip).map(i => [i, n]));
+  if (!ligados.length && !sugeridos.length) return '';
+  const linha = ([i, h], ligado) => {
+    const outro = doIp ? h : i, m = doIp ? 'lan' : 'dns', par = `${i.id}|${h.id}`;
+    const ir = `<button data-a="ir" data-m="${m}" data-v="${esc(outro.id)}">${svg(outro.icon)}<span>${esc(doIp ? nomeHost(h) : i.label)}</span><em>${ligado ? 'ligado' : 'mesmo IP'}</em></button>`;
+    if (ligado) return `<li class="pj">${ir}<button class="fecha" data-a="desligarIp" data-v="${esc(i.id)}" aria-label="Desligar o IP ${esc(i.label)} do host">${svg('x')}</button></li>`;
+    return `<li>${ir}${est.confirma === par ? `<p class="nota">A queda de ${esc(nomeHost(h))} vai derrubar o IP ${esc(i.label)} e os DNS dele. Não confirme se o IP for de um intermediário, como a Cloudflare.</p><div class="par"><button class="bt" data-a="nao">Cancelar</button><button class="bt p" data-a="ligarIp" data-v="${esc(par)}">Confirmar ligação</button></div>` : `<button class="bt" data-a="pedirLigarIp" data-v="${esc(par)}">É o mesmo servidor? Ligar</button>`}</li>`;
+  };
+  return `<section><h3>${doIp ? 'Host deste IP' : 'IP no DNS'}</h3><ul class="lista">${ligados.map(x => linha(x, true)).join('')}${sugeridos.map(x => linha(x, false)).join('')}</ul></section>`;
+}
 function blocoBancos(n, m) {
   const k = `${m}|${n.id}`, l = bancosEm(k), via = m === 'lan' ? servicosDoHost(n.id).flatMap(x => bancosEm('arch|' + x.id)) : [];
   if (!l.length && !via.length && !(m === 'arch' ? n.icon === 'db' : ['servidor', 'nas'].includes(n.disp))) return '';
@@ -3300,7 +3579,7 @@ Object.assign(VISTAS, {
       ${l.map(b => `<section><div class="gr"><h3>${esc(b.nome)}<small>${[SGBD[b.sgbd], lugar(b) && `em ${esc(lugar(b))}`].filter(Boolean).join(' · ')}</small></h3><button class="bt" data-a="editarBanco" data-v="${esc(b.id)}">Editar banco</button></div>
         ${b.sub ? `<p class="nota">${esc(b.sub)}</p>` : ''}
         ${tabelasDe(b.id).length ? `<ul class="lista">${tabelasDe(b.id).map(itemTab).join('')}</ul>` : '<p class="nota">Nenhuma tabela neste banco.</p>'}
-        <div class="par">${!bancoAberto() && nb > 1 ? `<button class="bt" data-a="soBanco" data-v="${esc(b.id)}">Ver só este</button>` : ''}<button class="bt" data-a="verSql" data-v="${esc(b.id)}">Gerar SQL</button></div></section>`).join('')}
+        <div class="par">${lugar(b) ? `<button class="bt" data-a="irLugar" data-v="${esc(b.onde)}">Ir para ${esc(lugar(b))}</button>` : ''}<button class="bt" data-a="copiarLink" data-v="bd|${esc(idBanco(b.id))}">Copiar link</button>${!bancoAberto() && nb > 1 ? `<button class="bt" data-a="soBanco" data-v="${esc(b.id)}">Ver só este</button>` : ''}<button class="bt" data-a="verSql" data-v="${esc(b.id)}">Gerar SQL</button></div></section>`).join('')}
       ${fora.length ? `<section><h3>Ligações com outros bancos</h3><ul class="lista cols">${fora.map(x => { const a = no(x.from, 'bd'), b = no(x.to, 'bd'); return `<li><button data-a="ir" data-m="bd" data-v="${esc(a.banco === um ? a.id : b.id)}">${svg('tabela')}<span>${esc(nomeTab(a))}<small>aponta para ${esc(nomeTab(b))}</small></span><em>${x.label}</em></button></li>`; }).join('')}</ul></section>` : ''}
       <button class="bt" data-a="relatorio" data-v="bd">Relatório de bancos em PDF</button>`];
   },
@@ -3343,8 +3622,11 @@ Object.assign(VISTAS, {
       ${fPe('verTabela', 'salvarRel', f.id ? 'Salvar' : 'Relacionar')}${f.id ? '<button class="bt r" data-a="excluirRel">Excluir relacionamento</button><p class="nota">A coluna continua na tabela.</p>' : ''}`, 'verTabela'];
   },
   sql() {
-    const b = bancoDe(est.fm.id);
-    return ['SQL de ' + b.nome, SGBD[b.sgbd], `<p class="nota">Confira antes de rodar em um banco de verdade. O app só gera o texto e não se conecta a nenhum banco.</p><div class="par"><button class="bt p" data-a="copiarSql">Copiar</button><button class="bt" data-a="baixarSql">Baixar .sql</button></div><pre class="sql" tabindex="0">${esc(gerarSql(b))}</pre><p class="erro" id="p-erro" role="alert"></p>`, 'listaBd'];
+    const b = bancoDe(est.fm.id), ids = new Set(tabelasDe(b.id).map(t => t.id)), bloqueia = errosSql(b).length > 0;
+    const avisos = diagnostico().filter(d => d.modo === 'bd' && d.tipo === 'aviso' && ids.has(d.id));
+    const lista = avisos.length ? `<div class="impacto on"><p><b>${bloqueia ? 'Corrija antes de gerar o SQL' : 'Avisos deste banco'}</b></p>${avisos.map(d => `<p class="nota">${esc(d.texto)}</p>`).join('')}</div>` : '';
+    return ['SQL de ' + b.nome, SGBD[b.sgbd], bloqueia ? `${lista}<p class="nota">O ${SGBD[b.sgbd]} recusaria este script, por isso ele não é gerado.</p><button class="bt" data-a="listaBd">Ver todas as tabelas</button>`
+      : `${lista}<p class="nota">Confira antes de rodar em um banco de verdade. O app só gera o texto e não se conecta a nenhum banco.</p><div class="par"><button class="bt p" data-a="copiarSql">Copiar</button><button class="bt" data-a="baixarSql">Baixar .sql</button></div><pre class="sql" tabindex="0">${esc(gerarSql(b))}</pre><p class="erro" id="p-erro" role="alert"></p>`, 'listaBd'];
   }
 });
 const nomeLigacao = (a, b) => { const x = `${a.label}_${b.label}`.slice(0, 56); let n = x; for (let i = 2; tabelasDe(a.banco).some(t => mesmo(t.label, n)); i++) n = `${x}_${i}`; return n; };
@@ -3352,12 +3634,14 @@ const nomeLigacao = (a, b) => { const x = `${a.label}_${b.label}`.slice(0, 56); 
 /** Ficha da tabela. */
 function fichaTabela(t) {
   const b = bancoDe(t.banco), sai = dados.links.bd.filter(l => l.from === t.id), entra = dados.links.bd.filter(l => l.to === t.id);
-  const rel = (l, outra, txtR) => `<li><button data-a="${l.from === t.id ? 'editarRel' : 'ir'}" data-m="bd" data-v="${esc(l.from === t.id ? l.id : outra.id)}">${svg('tabela')}<span>${esc(nomeTab(outra))}<small>${esc(txtR)}${cruza(l) ? ' · outro banco' : ''}</small></span><em>${l.label}</em></button></li>`;
+  // o toque na linha abre a outra tabela; o lápis, ao lado, edita o relacionamento de quem sai daqui
+  const rel = (l, outra, txtR) => `<li class="pj"><button data-a="ir" data-m="bd" data-v="${esc(outra.id)}">${svg('tabela')}<span>${esc(nomeTab(outra))}<small>${esc(txtR)}${cruza(l) ? ' · outro banco' : ''}</small></span><em>${l.label}</em></button>${l.from === t.id ? `<button class="fecha" data-a="editarRel" data-v="${esc(l.id)}" aria-label="Editar relacionamento com ${esc(nomeTab(outra))}">${svg('editar')}</button>` : ''}</li>`;
   return [t.label, `${b.nome} · ${SGBD[b.sgbd]}`, `${t.sub ? `<p class="nota">${esc(t.sub)}</p>` : ''}
     <section><h3>Colunas</h3>${t.colunas.length ? `<ul class="lista cols">${t.colunas.map(c => `<li><button data-a="editarColuna" data-v="${esc(c.id)}"><span>${esc(c.nome)}<small>${esc([tipoTxt(c), c.nn && !c.pk ? 'obrigatória' : '', c.ai ? 'automática' : ''].filter(Boolean).join(' · '))}</small></span>${c.pk ? '<i class="tp">PK</i>' : ''}${fkDe(t.id, c.id) ? '<i class="tp fk">FK</i>' : ''}${c.uq ? '<i class="tp uq">ÚNICA</i>' : ''}</button></li>`).join('')}</ul>` : '<p class="nota">Nenhuma coluna ainda.</p>'}<button class="bt p" data-a="novaColuna">Adicionar coluna</button></section>
     <section><h3>Relacionamentos</h3>${sai.length || entra.length ? `<ul class="lista cols">${sai.map(l => rel(l, no(l.to, 'bd'), `${coluna(t, l.de).nome} aponta para ${coluna(no(l.to, 'bd'), l.para).nome}`)).join('')}${entra.filter(l => l.from !== t.id).map(l => rel(l, no(l.from, 'bd'), `${coluna(no(l.from, 'bd'), l.de).nome} aponta para cá`)).join('')}</ul>` : '<p class="nota">Nenhum relacionamento ainda.</p>'}<button class="bt" data-a="novoRel">Relacionar com outra tabela</button></section>
     <div class="par"><button class="bt" data-a="editarTabela">Editar tabela</button><button class="bt" data-a="verSql" data-v="${esc(b.id)}">Gerar SQL</button></div>
     ${b.onde ? `<button class="bt" data-a="irLugar" data-v="${esc(b.onde)}">Ir para ${esc(lugar(b))}</button>` : ''}
+    <button class="bt" data-a="copiarLink" data-v="bd|${esc(t.id)}">Copiar link</button>
     <button class="bt" data-a="listaBd">Ver todas as tabelas</button>`];
 }
 
@@ -3511,13 +3795,13 @@ addEventListener('keydown', e => {
   if (k === 'escape' && !est.limpo && !est.painel && !marcado() && est.modo === 'bd' && !$('via').hidden) return $('via').click();      // nada para fechar: volta para todos os bancos
   if (k === 'escape') return est.limpo ? apresentar(false) : fecharPainel();
   if (e.target.matches('input,select,textarea')) return;
-  if (ctrl && k === 'e') { e.preventDefault(); ui.editando = !ui.editando; salvarUi(); return toast(ui.editando ? 'Modo Edição ativo' : 'Modo Visualização (somente leitura)'); }
+  if (ctrl && k === 'e') { e.preventDefault(); return ACOES.alternarEdicao(); }
   if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); return refazer(); }
   if (ctrl && k === 'z') { e.preventDefault(); return desfazer(); }
   if (ctrl || e.altKey) return;
   if (/^[1-4]$/.test(k)) $('abas').children[k - 1].click();
   else if (k === 'n' && !est.limpo) { if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para criar itens.'); e.preventDefault(); ACOES.novo(); }
-  else if (k === 'delete' && !est.limpo && marcado()) { if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para excluir.'); e.preventDefault(); ACOES.excluir?.(); }
+  else if (k === 'delete' && !est.limpo && est.sel) { if (!ui.editando) return toast('Ative o Modo Edição (Ctrl+E) para excluir.'); e.preventDefault(); ACOES.excluir?.(); }
   else if (k === 'p') apresentar(!est.limpo);
   else if (k === '+' || k === '=') zoom(1.18); else if (k === '-') zoom(1 / 1.18);
   else if (k.startsWith('arrow') && mundo[est.modo].grade) { const u = 140 / pxUnidade(cam.dist); moverGrade({ arrowleft: -u, arrowright: u }[k] || 0, { arrowup: u, arrowdown: -u }[k] || 0); }
@@ -3534,21 +3818,30 @@ function pintarCofre() {
   $('cofre').hidden = !travado;
   for (const e of document.body.children) if (e.id !== 'cofre' && e.tagName !== 'SCRIPT') e.inert = travado;
   if (!travado) return;
-  $('c-form').hidden = false; $('c-perdi').hidden = true; $('c-pin').value = ''; $('c-erro').textContent = CRIPTO ? '' : 'Este endereço não permite abrir dados protegidos. Use HTTPS, localhost ou o app instalado.';
+  $('c-form').hidden = false; $('c-perdi').hidden = true; $('c-pin').value = '';
+  verSenha($('c-form').querySelector('[data-olho]'), false); $('c-pin').inputMode = soNumeros() ? 'numeric' : 'text'; $('c-erro').textContent = CRIPTO ? '' : 'Este endereço não permite abrir dados protegidos. Use HTTPS, localhost ou o app instalado.';
   $('c-abrir').disabled = !CRIPTO; $('c-bio').hidden = !(BIO_OK && temBio()); if ($('c-bio').hidden) $('c-pin').focus();
 }
 async function travar() {
   if (!mem || travado) return;
   await fila;
   travado = true; mem = chaveDados = null; projId = null; dados = vazio(); passado.length = futuro.length = 0;
-  Object.assign(est, { sel: null, quedas: [], via: null, painel: null, reg: null, host: null, rd: null, apagar: null, busca: '', limpo: false, fm: null, banco: '', volta: null });
-  construirTudo(); irModo('arch'); $('p-corpo').innerHTML = $('p-topo').innerHTML = ''; $('toast').classList.remove('on');
+  Object.assign(est, { sel: null, quedas: [], via: null, painel: null, reg: null, host: null, rd: null, apagar: null, busca: '', limpo: false, fm: null, banco: '', foco: '', volta: null, cfg: '', pico: false, confirma: false });
+  construirTudo(); irModo('arch'); limparTela();
   pintarCofre();
+}
+/** Tira da tela o que ainda sobra do projeto depois de travar. A área de transferência e arquivos baixados não são alcançados. */
+function limparTela() {
+  for (const id of ['p-topo', 'p-corpo', 'hm-code', 'q-ver', 'via']) $(id).textContent = '';
+  $('via').removeAttribute('aria-label'); $('arquivo').value = '';
+  clearTimeout(toast.t); $('toast').textContent = ''; $('toast').classList.remove('on');
+  onda.em.clear(); onda.sig = ''; abre = null;
+  renderer?.render(scene, camera);      // com o app fora da tela não há quadro novo: redesenha já, vazio
 }
 async function destravar(raw) {
   zerarErros(); const ch = await importar(raw);
   mem = await carregarMem(ch); chaveDados = ch; travado = false;
-  pintarCofre(); const p = projetoInicial(); mostrarProjeto(p.id, p.dados);
+  pintarCofre(); abrirInicial(); salvar(false); abrirLink();
 }
 $('c-bio').onclick = async () => {
   $('c-erro').textContent = '';
@@ -3607,14 +3900,42 @@ if (EH_PWA) {
   navigator.storage?.persist?.().catch(() => {});    // pede ao navegador para não apagar os projetos
 }
 
+/* ---------- link próprio de cada nó ----------
+   #/n/<projeto>/<aba>/<código>. O código vem do id do nó: nenhum nome ou IP vai para o endereço. */
+const codigoNo = (m, id) => { let h = 0x811c9dc5; for (const c of `${m}|${id}`) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(16).padStart(8, '0'); };
+const linkDoNo = (m, id) => `${location.href.split('#')[0]}#/n/${projId}/${m}/${codigoNo(m, id)}`;
+function irAoLink(m, codigo) {
+  est.painel = est.fm = null;      // um cadastro aberto não sobrevive à troca de tela
+  const b = m === 'bd' && dados.bancos.find(x => codigoNo(m, idBanco(x.id)) === codigo);
+  if (b) return verBanco(b.id, null, 'bd');
+  const n = dados.nodes[m].find(x => codigoNo(m, x.id) === codigo);
+  if (!n) return toast('O item deste link não existe neste projeto.', null, 5000);
+  irModo(m, n.id); est.aba = 'detalhes'; abrirPainel('no');
+}
+function abrirLink() {
+  if (travado || !location.hash.startsWith('#/')) return;      // travado: o link espera o PIN
+  const x = /^#\/n\/(p_[a-z0-9]{1,40})\/(arch|dns|lan|bd)\/([0-9a-f]{8})$/.exec(location.hash);
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!x) return toast('Link inválido.', null, 5000);
+  const [, p, m, codigo] = x;
+  if (p === projId) return irAoLink(m, codigo);
+  if (!lerIndice().lista.some(i => i.id === p) || !ler(KEYS.projeto + p)?.nodes) return toast('Este link é de um projeto que não está neste aparelho.', null, 6000);
+  toast('Este link é de outro projeto deste aparelho.', ['Abrir', () => { ACOES.abrirProjeto(p); if (projId === p) irAoLink(m, codigo); }]);
+}
+addEventListener('hashchange', abrirLink);
+
+// Segunda trava do modo Visualização: nenhuma ação que altera o projeto roda, venha de onde vier.
+for (const a of ALTERAM) { const f = ACOES[a]; if (f) ACOES[a] = (...x) => (soQueda(a, x[0]) || !bloqueado()) ? f(...x) : undefined; }
+
 /* ============================================================
    9. INÍCIO
    ============================================================ */
 document.documentElement.dataset.tema = ui.tema;
 let primeiroUso = false;
-if (travado) dados = vazio(); else ({ id: projId, dados, novo: primeiroUso } = projetoInicial());
-salvar(false); construirTudo(); intro = 0; irModo('arch'); pintarCofre();
+if (travado) { dados = vazio(); construirTudo(); irModo('arch'); } else { primeiroUso = abrirInicial(); salvar(false); }
+intro = 0; pintarCofre();
 if (primeiroUso) { marcarDemo(true); if (!ui.visto) abrirPainel('inicio'); }
+abrirLink();
 requestAnimationFrame(animar);
 // refaz os textos em canvas quando as fontes terminam de carregar
 document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', '500 20px "Roboto Mono Variable"'].map(f => document.fonts.load(f)))).then(construirTudo).catch(() => {});
@@ -3631,33 +3952,37 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
   const handle = document.getElementById('hm-drag');
   if (!hud || !code) return;
   let fmt = 'yaml';
+  // posição escolhida pela pessoa; na tela ela é sempre presa dentro da janela, inclusive depois de redimensionar
+  let pos = null;
+  const posicionar = () => {
+    if (!pos) return;
+    const left = Math.max(8, Math.min(window.innerWidth - Math.min(window.innerWidth * .3, 380) - 8, pos.left));
+    const top = Math.max(8, Math.min(window.innerHeight - 80, pos.top));
+    Object.assign(hud.style, { right: 'auto', bottom: 'auto', left: `${left}px`, top: `${top}px`, height: `${Math.max(72, Math.min(window.innerHeight - 168, window.innerHeight - top - 8))}px` });
+  };
   try {
-    const pos = JSON.parse(localStorage.getItem('arqti.hudPos') || 'null');
-    if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
-      hud.style.right = 'auto'; hud.style.left = `${pos.left}px`; hud.style.top = `${pos.top}px`;
-    }
+    const p = JSON.parse(localStorage.getItem('arqti.hudPos') || 'null');
+    if (p && Number.isFinite(p.left) && Number.isFinite(p.top)) { pos = p; posicionar(); addEventListener('resize', posicionar); }
   } catch {}
   if (handle) {
-    let drag = false, ox = 0, oy = 0;
+    let drag = false, moveu = false, ox = 0, oy = 0;
     handle.addEventListener('pointerdown', e => {
       if (e.target.closest('button')) return;
       const r = hud.getBoundingClientRect();
-      drag = true; ox = e.clientX - r.left; oy = e.clientY - r.top;
-      hud.style.right = 'auto'; hud.style.bottom = 'auto';
-      hud.style.height = `${Math.max(180, r.height)}px`;
+      drag = true; moveu = false; ox = e.clientX - r.left; oy = e.clientY - r.top;
       handle.style.cursor = 'grabbing';
       handle.setPointerCapture?.(e.pointerId);
     });
     handle.addEventListener('pointermove', e => {
       if (!drag) return;
-      const left = Math.max(8, Math.min(window.innerWidth - 180, e.clientX - ox));
-      const top = Math.max(8, Math.min(window.innerHeight - 80, e.clientY - oy));
-      hud.style.left = `${left}px`; hud.style.top = `${top}px`;
+      if (!moveu) addEventListener('resize', posicionar);
+      moveu = true; pos = { left: e.clientX - ox, top: e.clientY - oy };
+      posicionar();
     });
     const soltar = () => {
       if (!drag) return;
       drag = false; handle.style.cursor = 'grab';
-      localStorage.setItem('arqti.hudPos', JSON.stringify({ left: parseFloat(hud.style.left) || 24, top: parseFloat(hud.style.top) || 92 }));
+      if (moveu) localStorage.setItem('arqti.hudPos', JSON.stringify({ left: parseFloat(hud.style.left), top: parseFloat(hud.style.top) }));
     };
     handle.addEventListener('pointerup', soltar);
     handle.addEventListener('pointercancel', soltar);
@@ -3668,7 +3993,7 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
     if (typeof obj !== 'object') return typeof obj === 'string' ? JSON.stringify(obj) : String(obj);
     if (Array.isArray(obj)) return obj.length ? obj.map(v => `${sp}- ${typeof v === 'object' && v !== null ? '\n' + toYaml(v, ind + 1) : toYaml(v, 0)}`).join('\n') : '[]';
     const ks = Object.keys(obj);
-    return ks.length ? ks.map(k => { const v = obj[k]; return typeof v === 'object' && v !== null ? `${sp}${k}:\n${toYaml(v, ind + 1)}` : `${sp}${k}: ${toYaml(v, 0)}`; }).join('\n') : '{}';
+    return ks.length ? ks.map(k => { const v = obj[k]; return typeof v === 'object' && v !== null && Object.keys(v).length ? `${sp}${k}:\n${toYaml(v, ind + 1)}` : `${sp}${k}: ${toYaml(v, 0)}`; }).join('\n') : '{}';
   };
   const mapearNo = n => {
     const item = { nome: n.label || n.nome || n.id };
@@ -3722,11 +4047,10 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
                 const obj = { nome: r.label || r.id };
                 if (r.tipo) obj.tipo = r.tipo;
                 else if (ehIp?.(r)) obj.tipo = 'IP';
-                if (r.ip) obj.ip = r.ip;
-                if (r.alvo || r.target) obj.destino = r.alvo || r.target;
+                const destino = r.tipo === 'TXT' ? r.valor : (!ehIp(r) && no(ligDns(r.id)?.to, 'dns')?.label) || r.valor;
+                if (destino) obj.destino = destino;
+                if (r.porta) obj.porta = r.porta;
                 if (r.sub) obj.descricao = r.sub;
-                if (r.ttl) obj.ttl = r.ttl;
-                if (r.prio !== undefined && r.prio !== '') obj.prioridade = r.prio;
                 if (r.targetArch) {
                   const s = (dados.nodes.arch || []).find(a => a.id === r.targetArch);
                   obj.servico_arquitetura = s ? s.label : r.targetArch;
@@ -3735,7 +4059,8 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
               })
             }
           : { nos: (dados.nodes[est.modo] || []).map(mapearNo) };
-      code.textContent = fmt === 'yaml' ? toYaml(p) : JSON.stringify(p, null, 2);
+      const texto = fmt === 'yaml' ? toYaml(p) : JSON.stringify(p, null, 2);
+      if (code.textContent !== texto) code.textContent = texto;      // reescrever igual apagaria o que a pessoa selecionou
       bJson.style.opacity = fmt === 'json' ? '1' : '.45';
       bYaml.style.opacity = fmt === 'yaml' ? '1' : '.45';
       if (typeof camera !== 'undefined' && renderer?.domElement) {
@@ -3743,6 +4068,7 @@ document.fonts?.ready.then(() => Promise.all(['700 20px "Montserrat Variable"', 
         if (w > 0 && h > 0) camera.setViewOffset(w, h, Math.round(w * 0.08), 0, w, h);
       }
     } else if (typeof camera !== 'undefined') {
+      code.textContent = '';      // escondido não basta: o texto continuaria no documento
       camera.clearViewOffset?.();
     }
   };

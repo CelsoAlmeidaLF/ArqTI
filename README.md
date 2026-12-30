@@ -6,7 +6,7 @@ O arquivo já contém o Three.js e as fontes: abre **sem internet** e sem servid
 
 **Abrir o app:** https://celsoalmeidalf.github.io/ArqTI/
 
-Versão 4.5.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
+Versão 4.10.0. Mudanças em [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -48,8 +48,8 @@ Inspecionar, apresentar e editar, sem backend:
 - **Bolha DNS → cilindro:** com o painel fechado, tocar em um registro abre o nó correspondente. O destino é escolhido em *Serviço*. O DNS principal salvo não muda.
 - **Configuração DNS:** na Bolha DNS, o lápis lista os registros agrupados por IP. Cada registro tem tipo, IP ou destino, nome e porta, e pode ser cadastrado, editado ou excluído.
 - **Configuração de rede:** na Rede LAN, o lápis lista as redes e os hosts de cada uma.
-  - **Rede:** nome, IP da rede (`192.168.10.0`), máscara (`255.255.255.0` ou `24`), gateway, DNS primário e secundário, DHCP e VLAN. Cada rede é um anel do cilindro com cor própria; com mais de 8 hosts, ocupa mais anéis. O gateway da rede principal é o núcleo.
-  - **Host:** nome, dispositivo, rede, IP fixo ou DHCP, gateway e DNS próprios (em branco, usa os da rede), a que está ligado, tipo de conexão, MAC e observação. O próximo IP livre vem sugerido.
+  - **Rede:** nome, IP da rede (`192.168.10.0`), máscara (`255.255.255.0` ou `24`), gateway, DNS primário e secundário, DHCP e VLAN. Cada rede é um anel do cilindro com cor própria; com mais de 8 hosts, ocupa mais anéis. O gateway da rede principal é o núcleo. A Internet (`0.0.0.0/0`) é um anel à parte e nunca é a principal. São até 16 redes.
+  - **Host:** nome, dispositivo, rede, IP fixo ou DHCP, gateway e DNS próprios (em branco, usa os da rede), a que está ligado (ou **Sem ligação**, padrão na Internet), tipo de conexão, MAC e observação. O próximo IP livre vem sugerido. Na Internet, o IP precisa ser público.
 - **Custo mensal:** soma servidores e outros custos em R$ e US$. Veja a seção 2.4.
 - **Capacidade:** calcula processamento, memória, disco e banda conforme os usuários simultâneos. Veja a seção 2.2.
 - **Bancos de dados:** um globo em que cada nó é um banco ou uma tabela. Veja a seção 2.1.
@@ -62,6 +62,20 @@ Inspecionar, apresentar e editar, sem backend:
 - **Configurações** (engrenagem ao lado do aviso; no topo no celular, no rodapé no computador): **PIN e biometria**, **Limpar demonstração** (só enquanto houver dados de exemplo), **Instalar o app**, **Aparência**, **Backup** e **Sobre o app**, com nome, descrição e versão.
 - **Primeiro uso:** o app pergunta se você quer explorar a demonstração, começar do zero ou importar um backup.
 
+### Modo Edição e modo Visualização
+
+O botão de **lápis** (Edição) ou **olho** (Visualização), ou `Ctrl+E`, troca o modo. O app lembra a escolha no aparelho.
+
+Em **Visualização**, nada altera o projeto aberto e nenhum projeto é excluído: os botões de criar, editar, ligar e excluir somem, os campos ficam travados e os atalhos avisam. Continuam liberados: navegar, buscar, simular quedas (e o pico da capacidade), exportar PDF, imagem, SQL, JSON e backup, tema e preferências de tela, PIN, e abrir, importar, duplicar ou criar outro projeto. O modo evita mudança por engano; a proteção de acesso é o PIN.
+
+### Atalhos entre os itens
+
+- Banco de dados: **Ir para** o serviço ou host onde ele fica.
+- Tabela: o toque em um relacionamento abre a outra tabela; o lápis edita o relacionamento.
+- Registro DNS: lista o banco de dados do serviço dele.
+- **IP do DNS e host:** quando os IPs são iguais, o app sugere a ligação e pede confirmação. Não confirme se o IP for de um intermediário, como a Cloudflare. Ligados, um leva ao outro e a queda do host derruba o IP e os registros.
+- **Copiar link:** endereço do tipo `#/n/<projeto>/<aba>/<código>`. O código vem do identificador do item, sem nome nem IP. Abre somente no aparelho que tem o projeto salvo, depois do PIN, se houver.
+
 ### 2.1 Bancos de dados
 
 - **Acesso:** pela aba **Bancos**, pelo ícone do banco na Arquitetura ou pelo servidor na Rede LAN. A partir do serviço ou servidor, a cena mostra só aquele banco e as tabelas ligadas a ele; o botão no topo volta.
@@ -72,10 +86,10 @@ Inspecionar, apresentar e editar, sem backend:
 - **Coluna:** tipo, tamanho, chave primária, numeração automática, obrigatória, valor único, valor padrão, descrição e ordem.
 - **Relacionamento:** N:1, 1:N, 1:1 ou N:N. Pode criar a coluna de ligação ou usar uma existente. No N:N o app cria a tabela que liga as duas. Também define o que acontece ao apagar.
 - **Entre bancos:** a ligação aparece em roxo, de banco para banco. Ao selecionar uma tabela, o app destaca o caminho até a tabela do outro banco. No SQL ela sai como comentário, porque o banco não garante essa regra; o sistema precisa cuidar dela.
-- **Gerar SQL:** copia ou baixa o `.sql` de criação no formato do sistema escolhido. O app não se conecta a nenhum banco nem lê um que já exista.
+- **Gerar SQL:** copia ou baixa o `.sql` de criação no formato do sistema escolhido. O app não se conecta a nenhum banco nem lê um que já exista. Se o sistema escolhido fosse recusar o script (texto longo como único, tamanho acima do limite, valor padrão incompatível), o app mostra o motivo e não gera. A conferência não soma o tamanho total da linha.
 - **Quedas:** se o serviço ou o servidor cai, o banco cai junto, e os bancos que dependem das tabelas dele aparecem como afetados.
 
-O SQL foi executado em PostgreSQL 16, MariaDB e SQLite. Para MySQL, SQL Server e Oracle ele não foi executado: confira em um ambiente de teste antes.
+O SQL foi executado em PostgreSQL 16, MariaDB, MySQL 8 e SQLite. Para SQL Server e Oracle ele não foi executado: confira em um ambiente de teste antes.
 
 ### 2.2 Capacidade
 
@@ -110,7 +124,7 @@ O host ganha uma barra de uso e a cor da situação na cena: verde até 60%, ama
 
 ### 2.4 Custo mensal
 
-Em **Projeto → Custo mensal**. O custo dos servidores vem do cadastro do host; domínio, e-mail e licenças entram como outros custos. Cada valor aparece em R$ e US$.
+Em **Projeto → Custo mensal**. O custo dos servidores vem do cadastro do host; domínio, e-mail e licenças entram como outros custos (até 200). Cada valor aparece em R$ e US$.
 
 O dólar é digitado ou vem do botão **Usar a PTAX do Banco Central**. Essa é a única consulta externa do app: só acontece ao tocar no botão e não envia nada do projeto.
 
@@ -131,6 +145,8 @@ O dólar é digitado ou vem do botão **Usar a PTAX do Banco Central**. Essa é 
 | `CNAME` | Nome, nome de destino, porta | Apelido de outro nome |
 | `MX` | Nome, servidor de e-mail, porta | E-mail do domínio |
 | `TXT` | Nome, texto | SPF, DKIM, verificação |
+
+Um nome com `CNAME` não aceita outro registro, e um `CNAME` não pode fechar laço. Portas de serviço aceitam faixa (`8080-8085`) e protocolo (`53/udp`).
 
 A porta é uma anotação do serviço: registros DNS desses tipos não guardam porta. Um IP diferente do núcleo entra na bolha como um nó próprio, com os seus DNS em volta, e sai quando fica sem nenhum.
 
@@ -158,6 +174,9 @@ O painel **Projeto** verifica:
 - IP repetido, fora da faixa da rede, igual ao do gateway ou fixo dentro do DHCP;
 - faixas de rede sobrepostas, VLAN repetida, gateway fora da faixa e rede sem DNS;
 - registros DNS sem serviço, ou com serviço excluído;
+- laço de `CNAME`, `A` sem IPv4, `AAAA` sem IPv6 e nome inválido;
+- VPS ligada ao roteador local, IP não público na Internet e Internet sem rede local;
+- o que impede gerar o SQL de um banco;
 - dois serviços na mesma porta do mesmo host, e serviços sem host.
 
 É uma verificação do desenho. O app **não** consulta DNS nem monitora servidores de verdade.
@@ -192,10 +211,15 @@ As cores ficam nas variáveis CSS do início do arquivo (`:root` para o escuro e
 
 ---
 
+## Depois de editar o `index.html`
+
+O app só executa os scripts cujo hash está na Content-Security-Policy. Depois de qualquer mudança dentro de `<script>`, rode `node tools/csp.mjs` antes de testar ou publicar; sem isso, a tela abre em branco. `node tools/csp.mjs --verificar` só confere.
+
 ## 5. PIN e segurança
 
 - Os projetos e a lista de projetos são cifrados com **AES-GCM de 256 bits**, com uma chave aleatória. O PIN não é guardado: ele só abre essa chave (PBKDF2, SHA-256, 600 mil iterações).
-- O PIN tem de 6 a 12 números. Quanto maior, melhor: quem copiar os dados do aparelho pode tentar PINs fora do app, onde a espera entre erros não vale.
+- O PIN pode ser uma frase com letras, números e símbolos (recomendado). Um PIN novo precisa de 8 caracteres, ou 10 se forem só números, até 128. PINs numéricos já criados continuam abrindo.
+- **Limite da espera entre erros:** ela fica guardada no próprio aparelho e só vale dentro do app. Quem copiar os dados pode testar senhas fora dele, sem espera. O que protege é o tamanho da frase.
 - **Sem o PIN não há recuperação.** Exporte um backup e guarde em lugar seguro.
 - Backups, JSON, imagens e PDFs exportados **não** são cifrados.
 - Funciona por HTTPS, em `localhost` ou no app instalado. Chaves usadas: `pvdmei_3d_pin_v1`, `pvdmei_3d_biometria_v1` e `pvdmei_3d_tentativas_v1`.
@@ -209,6 +233,8 @@ As cores ficam nas variáveis CSS do início do arquivo (`:root` para o escuro e
 O app está publicado em https://celsoalmeidalf.github.io/ArqTI/. Abra o endereço e toque em **Configurações → Instalar o app**, ou use o menu do navegador.
 
 Para hospedar em outro lugar, copie `index.html`, `manifest.webmanifest`, `sw.js` e os ícones para uma pasta do servidor. Precisa ser **HTTPS** ou **localhost**. Por `http://192.168.x.x` o navegador não instala.
+
+No GitHub Pages, os dois fluxos de `.github/workflows` montam o mesmo pacote: o app 3D da `main` na raiz e o da `hom` em `/hom/`. O Angular de `src/` não é publicado. Cada endereço tem o próprio cache, mas os dois dividem o `localStorage`: projetos e PIN são os mesmos em produção e homologação.
 
 Depois da primeira abertura, funciona sem internet e sem o servidor. Para atualizar, suba a versão em `index.html` (`APP.versao`) e em `sw.js` (`CACHE`) e troque os arquivos: o app mostra **Nova versão disponível**.
 
